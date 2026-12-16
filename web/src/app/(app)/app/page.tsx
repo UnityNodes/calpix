@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useAccount } from "wagmi";
-import { Scale, tiltFor } from "@/components/app/scale";
+import { DitherGlyph } from "@/components/bit/glyph";
+import { publicBit } from "@/components/bit/status-bit";
 import { statusLabel, statusTone } from "@/components/app/status-strip";
 import { WalletPrep } from "@/components/app/wallet-prep";
 import { Numeral } from "@/components/glyphs";
@@ -21,13 +22,14 @@ function roleOf(a: Agreement, me?: string) {
 }
 
 function Row({ a, role }: { a: Agreement; role: string | null }) {
+  const bit = publicBit(a.status);
   return (
     <li>
       <Link
         href={`/app/a/${a.id}`}
-        className="leaf grid grid-cols-[4.5rem_3rem_1fr_auto] items-center gap-4 px-4 py-3 transition-colors hover:bg-leaf-2 md:grid-cols-[5rem_4rem_1.2fr_1fr_1fr_auto] md:px-5"
+        className="leaf grid grid-cols-[3rem_3rem_1fr_auto] items-center gap-4 px-4 py-3 transition-colors hover:border-peach/50 md:grid-cols-[3.5rem_4rem_1.2fr_1fr_1fr_auto] md:px-5"
       >
-        <Scale status={a.status} tilt={tiltFor(a.status)} className="w-full" />
+        <DitherGlyph text={bit.text} tone={bit.tone} cell={3} className="h-12 w-full" label={`public bit ${bit.text}, ${bit.says}`} />
         <span className="font-display text-lg font-bold">#{a.id.toString()}</span>
         <div className="min-w-0">
           <p className={`text-sm font-semibold ${statusTone(a.status)}`}>{statusLabel(a.status)}</p>
@@ -60,8 +62,8 @@ export default function Agreements() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="font-display text-[clamp(2rem,5vw,3.4rem)] leading-none font-extrabold text-peach uppercase">Agreements</h1>
-            <p className="mt-2 max-w-[56ch] text-sm text-paper/70">
-              Every agreement on the escrow is listed. Without a role in one, you see what everyone sees: parties, tokens, status.
+            <p className="mt-3 max-w-[56ch] text-sm text-paper/70">
+              Every agreement on the escrow. Without a role in one, you see what everyone sees: the parties, the tokens and one bit.
             </p>
           </div>
           <Link href="/app/new" className="cx-btn cx-btn-solid">
@@ -70,7 +72,7 @@ export default function Agreements() {
         </div>
 
         {isLoading && (
-          <ul className="mt-8 grid gap-px">
+          <ul className="mt-8 grid gap-2">
             {[0, 1, 2].map((i) => (
               <li key={i} className="skeleton h-[72px]" />
             ))}
@@ -80,9 +82,9 @@ export default function Agreements() {
 
         {data && address && (
           <section className="mt-8">
-            <h2 className="mb-3 text-[11px] tracking-[0.18em] text-dim uppercase">Yours</h2>
+            <h2 className="mb-3 font-mono text-[11px] tracking-[0.2em] text-dim uppercase">Yours</h2>
             {mine.length ? (
-              <ul className="grid gap-px">
+              <ul className="grid gap-2">
                 {mine.map((a) => (
                   <Row key={a.id.toString()} a={a} role={roleOf(a, address)} />
                 ))}
@@ -101,9 +103,9 @@ export default function Agreements() {
 
         {data && (
           <section className="mt-10">
-            <h2 className="mb-3 text-[11px] tracking-[0.18em] text-dim uppercase">{address ? "Others" : "All"}</h2>
+            <h2 className="mb-3 font-mono text-[11px] tracking-[0.2em] text-dim uppercase">{address ? "Others" : "All"}</h2>
             {others.length ? (
-              <ul className="grid gap-px">
+              <ul className="grid gap-2">
                 {others.map((a) => (
                   <Row key={a.id.toString()} a={a} role={null} />
                 ))}

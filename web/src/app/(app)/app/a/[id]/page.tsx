@@ -5,9 +5,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Actions } from "@/components/app/actions";
+import { DitherGlyph } from "@/components/bit/glyph";
+import { publicBit } from "@/components/bit/status-bit";
 import { DemoPrice } from "@/components/app/demo-price";
 import { SealedBook } from "@/components/app/sealed-book";
-import { Scale, tiltFor } from "@/components/app/scale";
 import { StatusStrip, statusLabel, statusTone } from "@/components/app/status-strip";
 import { feedAbi } from "@/lib/abi";
 import { publicClient, readPrice } from "@/lib/chain";
@@ -56,6 +57,7 @@ export default function AgreementPage() {
   if (error || !a || a.status === "None") return <p className="text-coral">Agreement #{params.id} was not found on the escrow.</p>;
 
   const feed = FEEDS[a.priceFeed.toLowerCase()];
+  const bit = publicBit(a.status);
   const left = a.cureDeadline - now;
   const pub: Array<[string, React.ReactNode]> = [
     ["Lender", <Addr key="l" value={a.lender} />],
@@ -89,9 +91,9 @@ export default function AgreementPage() {
 
   return (
     <div className="grid gap-8">
-      <div className="leaf grid items-center gap-6 overflow-hidden p-6 md:grid-cols-[1fr_minmax(0,26rem)] md:p-10">
-        <div>
-          <p className="font-mono text-[12px] tracking-[0.2em] text-dim uppercase">Agreement</p>
+      <div className="leaf grid items-stretch overflow-hidden md:grid-cols-[1fr_minmax(0,24rem)]">
+        <div className="p-6 md:p-10">
+          <p className="font-mono text-[11px] tracking-[0.24em] text-dim uppercase">Agreement</p>
           <h1 className="font-display mt-2 text-[clamp(3rem,9vw,6rem)] leading-none font-extrabold">#{a.id.toString()}</h1>
           <p className={`font-display mt-4 text-2xl font-bold uppercase ${statusTone(a.status)}`}>{statusLabel(a.status)}</p>
           {a.status === "MarginCall" && (
@@ -99,11 +101,15 @@ export default function AgreementPage() {
           )}
           <p className="mt-5 max-w-[46ch] text-sm text-paper/70">
             {read?.ratio != null
-              ? `Unsealed in this browser: ratio ${(read.ratio * 100).toFixed(1)}% against a call line of ${pct(read.callBps)}. The scale shows it; the chain does not.`
-              : "The scale leans by status only. Unseal the book to weigh it by the real, encrypted ratio."}
+              ? `Unsealed in this browser: ratio ${(read.ratio * 100).toFixed(1)}% against a call line of ${pct(read.callBps)}. The chain holds only the bit on the right.`
+              : "Everyone sees the bit on the right. The numbers behind it stay sealed until a party unseals them below."}
           </p>
         </div>
-        <Scale status={a.status} tilt={tiltFor(a.status, read?.ratio, read?.callBps)} className="w-full" />
+        <div className="relative flex flex-col justify-between border-t border-crease bg-ink/60 p-6 md:border-t-0 md:border-l">
+          <p className="font-mono text-[11px] tracking-[0.2em] text-dim uppercase">Public bit</p>
+          <DitherGlyph text={bit.text} tone={bit.tone} cell={5} className="my-4 h-48 w-full md:h-56" label={`public bit ${bit.text}, ${bit.says}`} />
+          <p className="font-mono text-[12px] text-dim">{bit.says}</p>
+        </div>
       </div>
       <StatusStrip status={a.status} />
 
