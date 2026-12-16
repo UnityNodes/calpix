@@ -1,0 +1,530 @@
+// SPDX-License-Identifier: BSD-3-Clause-Clear
+pragma solidity ^0.8.27;
+
+import {FHE, ebool, euint64, euint128, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
+import {ZamaMultiChainConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
+import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984.sol";
+import {IPriceFeed} from "./interfaces/IPriceFeed.sol";
+
+contract CalpixEscrow is ZamaMultiChainConfig {
+    enum Status {
+        None,
+        Open,
+        Active,
+        MarginCall,
+        Liquidatable,
+        Liquidated,
+        Closed
+    }
+
+    enum Check {
+        None,
+        Call,
+        Liquidation,
+        Close,
+        Seize
+    }
+
+    struct OpenParams {
+        address borrower;
+        address auditor;
+        uint64 auditorUntil;
+        address collateralToken;
+        address debtToken;
+        address priceFeed;
+        uint32 cureWindow;
+        uint16 penaltyBps;
+    }
+
+    struct Terms {
+        address lender;
+        address borrower;
+        IERC7984 collateralToken;
+        IERC7984 debtToken;
+        IPriceFeed priceFeed;
+        uint32 cureWindow;
+        uint16 penaltyBps;
+    }
+
+    struct Book {
+        euint64 principal;
+        euint64 collateral;
+        euint64 debt;
+        euint64 initBps;
+        euint64 callBps;
+        euint64 liqBps;
+    }
+
+    struct Pending {
+        Check kind;
+        uint64 requestedAt;
+        ebool result;
+        euint64 seize;
+        euint64 refund;
+    }
+
+    struct Auditor {
+        address account;
+        uint64 until;
+        address proposed;
+        uint64 proposedUntil;
+    }
+
+    struct Agreement {
+        Terms terms;
+        Book book;
+        Pending pending;
+        Auditor auditor;
+        Status status;
+        bool accepted;
+        uint64 cureDeadline;
+    }
+
+    uint256 public constant BPS = 10_000;
+    uint64 public constant MAX_RATIO_BPS = 1_000_000;
+    uint256 public constant MAX_PENALTY_BPS = 2_000;
+    uint256 public constant REQUEST_TTL = 1 hours;
+    uint256 public constant DEBT_PRICE_SCALE = 1e8;
+
+    uint256 public immutable maxPriceAge;
+    uint256 public agreementCount;
+
+    mapping(uint256 => Agreement) private _agreements;
+
+    event Opened(
+        uint256 indexed id, address indexed lender, address indexed borrower, address collateralToken, address debtToken
+    );
+    event Accepted(uint256 indexed id);
+    event Cancelled(uint256 indexed id);
+    event CollateralPosted(uint256 indexed id);
+    event CollateralWithdrawn(uint256 indexed id);
+    event Drawn(uint256 indexed id);
+    event Repaid(uint256 indexed id);
+    event CheckRequested(uint256 indexed id, Check kind, bytes32 resultHandle);
+    event CheckCancelled(uint256 indexed id, Check kind);
+    event CheckSettled(uint256 indexed id, Check kind, bool result, Status status);
+    event AuditorProposed(uint256 indexed id, address indexed auditor, uint64 until);
+    event AuditorSet(uint256 indexed id, address indexed auditor, uint64 until);
+
+    error InvalidParty();
+    error InvalidTerms();
+    error NotLender();
+    error NotBorrower();
+    error NotParty();
+    error NotAccepted();
+    error WrongStatus();
+    error CheckPending();
+    error NoPendingCheck();
+    error RequestExpired();
+    error StalePrice();
+    error InvalidPrice();
+    error UnknownAgreement();
+
+    constructor(uint256 maxPriceAge_) {
+        maxPriceAge = maxPriceAge_;
+    }
+
+    function open(
+        OpenParams calldata p,
+        externalEuint64 principal,
+        externalEuint64 initBps,
+        externalEuint64 callBps,
+        externalEuint64 liqBps,
+        bytes calldata proof
+    ) external returns (uint256 id) {
+        if (p.borrower == address(0) || p.borrower == msg.sender) revert InvalidParty();
+        if (p.auditor == msg.sender || p.auditor == p.borrower) revert InvalidParty();
+        if (p.collateralToken == address(0) || p.debtToken == address(0) || p.priceFeed == address(0)) {
+            revert InvalidTerms();
+        }
+        if (p.penaltyBps > MAX_PENALTY_BPS || p.cureWindow == 0) revert InvalidTerms();
+        if (p.auditor != address(0) && p.auditorUntil <= block.timestamp) revert InvalidTerms();
+
+        id = ++agreementCount;
+        Agreement storage a = _agreements[id];
+        a.terms = Terms({
+            lender: msg.sender,
+            borrower: p.borrower,
+            collateralToken: IERC7984(p.collateralToken),
+            debtToken: IERC7984(p.debtToken),
+            priceFeed: IPriceFeed(p.priceFeed),
+            cureWindow: p.cureWindow,
+            penaltyBps: p.penaltyBps
+        });
+        a.status = Status.Open;
+        a.auditor.proposed = p.auditor;
+        a.auditor.proposedUntil = p.auditorUntil;
+
+        euint64 init = FHE.min(FHE.fromExternal(initBps, proof), MAX_RATIO_BPS);
+        euint64 call_ = FHE.min(FHE.fromExternal(callBps, proof), init);
+        euint64 liq = FHE.min(FHE.fromExternal(liqBps, proof), call_);
+
+        a.book.principal = _share(a, FHE.fromExternal(principal, proof));
+        a.book.initBps = _share(a, init);
+        a.book.callBps = _share(a, call_);
+        a.book.liqBps = _share(a, liq);
+        a.book.collateral = _share(a, FHE.asEuint64(0));
+        a.book.debt = _share(a, FHE.asEuint64(0));
+
+        emit Opened(id, msg.sender, p.borrower, p.collateralToken, p.debtToken);
+        if (p.auditor != address(0)) emit AuditorProposed(id, p.auditor, p.auditorUntil);
+    }
+
+    function accept(uint256 id) external {
+        Agreement storage a = _borrowerOnly(id);
+        _requireStatus(a, _bit(Status.Open));
+        if (a.accepted) revert WrongStatus();
+        a.accepted = true;
+        _applyProposedAuditor(id, a);
+        emit Accepted(id);
+    }
+
+    function cancel(uint256 id) external {
+        Agreement storage a = _get(id);
+        if (msg.sender != a.terms.lender) revert NotLender();
+        _requireStatus(a, _bit(Status.Open));
+        _invalidatePending(id, a);
+
+        euint64 collateral = a.book.collateral;
+        a.book.collateral = _share(a, FHE.asEuint64(0));
+        a.status = Status.Closed;
+        _push(a.terms.collateralToken, a.terms.borrower, collateral);
+        emit Cancelled(id);
+    }
+
+    function postCollateral(uint256 id, externalEuint64 amount, bytes calldata proof) external {
+        Agreement storage a = _acceptedBorrowerOnly(id);
+        _requireStatus(a, _bit(Status.Open) | _bit(Status.Active) | _bit(Status.MarginCall) | _bit(Status.Liquidatable));
+        _invalidatePending(id, a);
+
+        euint64 requested = FHE.fromExternal(amount, proof);
+        IERC7984 token = a.terms.collateralToken;
+        FHE.allowTransient(requested, address(token));
+        euint64 received = token.confidentialTransferFrom(msg.sender, address(this), requested);
+        a.book.collateral = _share(a, FHE.add(a.book.collateral, received));
+        emit CollateralPosted(id);
+    }
+
+    function draw(uint256 id) external {
+        Agreement storage a = _acceptedBorrowerOnly(id);
+        _requireStatus(a, _bit(Status.Open));
+        _invalidatePending(id, a);
+
+        ebool covered = _covers(a.book.collateral, a.book.principal, a.book.initBps, _price(a));
+        euint64 amount = FHE.select(covered, a.book.principal, FHE.asEuint64(0));
+
+        IERC7984 token = a.terms.debtToken;
+        FHE.allowTransient(amount, address(token));
+        euint64 paid = token.confidentialTransferFrom(a.terms.lender, a.terms.borrower, amount);
+
+        a.book.debt = _share(a, paid);
+        a.status = Status.Active;
+        emit Drawn(id);
+    }
+
+    function withdrawCollateral(uint256 id, externalEuint64 amount, bytes calldata proof) external {
+        Agreement storage a = _acceptedBorrowerOnly(id);
+        _requireStatus(a, _bit(Status.Open) | _bit(Status.Active));
+        _invalidatePending(id, a);
+
+        euint64 requested = FHE.fromExternal(amount, proof);
+        ebool held = FHE.le(requested, a.book.collateral);
+        euint64 remaining = FHE.sub(a.book.collateral, FHE.select(held, requested, FHE.asEuint64(0)));
+        ebool ok = FHE.and(held, _covers(remaining, a.book.debt, a.book.initBps, _price(a)));
+        euint64 released = FHE.select(ok, requested, FHE.asEuint64(0));
+
+        a.book.collateral = _share(a, FHE.sub(a.book.collateral, released));
+        _push(a.terms.collateralToken, msg.sender, released);
+        emit CollateralWithdrawn(id);
+    }
+
+    function repay(uint256 id, externalEuint64 amount, bytes calldata proof) external {
+        Agreement storage a = _acceptedBorrowerOnly(id);
+        _requireStatus(a, _bit(Status.Active) | _bit(Status.MarginCall) | _bit(Status.Liquidatable));
+        _invalidatePending(id, a);
+
+        euint64 capped = FHE.min(FHE.fromExternal(amount, proof), a.book.debt);
+        IERC7984 token = a.terms.debtToken;
+        FHE.allowTransient(capped, address(token));
+        euint64 paid = token.confidentialTransferFrom(msg.sender, a.terms.lender, capped);
+
+        a.book.debt = _share(a, FHE.sub(a.book.debt, paid));
+        emit Repaid(id);
+    }
+
+    function requestCheck(uint256 id, Check kind) external {
+        Agreement storage a = _get(id);
+        _requireNoLivePending(a);
+
+        ebool result;
+        if (kind == Check.Call || kind == Check.Liquidation) {
+            if (!_isParty(a, msg.sender)) revert NotParty();
+            _requireStatus(a, _bit(Status.Active) | _bit(Status.MarginCall));
+            euint64 bps = kind == Check.Call ? a.book.callBps : a.book.liqBps;
+            result = FHE.not(_covers(a.book.collateral, a.book.debt, bps, _price(a)));
+        } else if (kind == Check.Close) {
+            if (msg.sender != a.terms.borrower) revert NotBorrower();
+            _requireStatus(
+                a, _bit(Status.Open) | _bit(Status.Active) | _bit(Status.MarginCall) | _bit(Status.Liquidatable)
+            );
+            result = FHE.eq(a.book.debt, FHE.asEuint64(0));
+        } else {
+            revert InvalidTerms();
+        }
+        _setPending(id, a, kind, result);
+    }
+
+    function liquidate(uint256 id) external {
+        Agreement storage a = _get(id);
+        if (msg.sender != a.terms.lender) revert NotLender();
+        _requireStatus(a, _bit(Status.Liquidatable));
+        _requireNoLivePending(a);
+
+        uint256 price = _price(a);
+        ebool stillShort = FHE.not(_covers(a.book.collateral, a.book.debt, a.book.callBps, price));
+
+        euint128 owed = FHE.mul(FHE.asEuint128(a.book.debt), uint128(DEBT_PRICE_SCALE * (BPS + a.terms.penaltyBps)));
+        euint128 seize128 = FHE.div(owed, uint128(price * BPS));
+        euint64 seize = FHE.asEuint64(FHE.min(seize128, FHE.asEuint128(a.book.collateral)));
+        euint64 refund = FHE.sub(a.book.collateral, seize);
+
+        FHE.allowThis(seize);
+        FHE.allowThis(refund);
+        a.pending.seize = seize;
+        a.pending.refund = refund;
+        _setPending(id, a, Check.Seize, stillShort);
+    }
+
+    function settle(uint256 id, bool result, bytes calldata decryptionProof) external {
+        Agreement storage a = _get(id);
+        Pending memory p = a.pending;
+        if (p.kind == Check.None) revert NoPendingCheck();
+        if (block.timestamp > p.requestedAt + REQUEST_TTL) revert RequestExpired();
+
+        bytes32[] memory handles = new bytes32[](1);
+        handles[0] = FHE.toBytes32(p.result);
+        FHE.checkSignatures(handles, abi.encode(result), decryptionProof);
+        delete a.pending;
+
+        if (p.kind == Check.Call) _settleCall(a, result);
+        else if (p.kind == Check.Liquidation) _settleLiquidation(a, result);
+        else if (p.kind == Check.Close) _settleClose(a, result);
+        else _settleSeize(a, p, result);
+
+        emit CheckSettled(id, p.kind, result, a.status);
+    }
+
+    function proposeAuditor(uint256 id, address auditor, uint64 until) external {
+        Agreement storage a = _get(id);
+        if (msg.sender != a.terms.lender) revert NotLender();
+        if (auditor == address(0) || auditor == a.terms.lender || auditor == a.terms.borrower) revert InvalidParty();
+        if (until <= block.timestamp) revert InvalidTerms();
+        a.auditor.proposed = auditor;
+        a.auditor.proposedUntil = until;
+        emit AuditorProposed(id, auditor, until);
+    }
+
+    function acceptAuditor(uint256 id) external {
+        Agreement storage a = _borrowerOnly(id);
+        if (a.auditor.proposed == address(0)) revert InvalidParty();
+        _applyProposedAuditor(id, a);
+    }
+
+    function removeAuditor(uint256 id) external {
+        Agreement storage a = _get(id);
+        if (msg.sender != a.terms.lender && msg.sender != a.terms.borrower) revert NotParty();
+        delete a.auditor;
+        emit AuditorSet(id, address(0), 0);
+    }
+
+    function statusOf(uint256 id) external view returns (Status) {
+        return _agreements[id].status;
+    }
+
+    function isAccepted(uint256 id) external view returns (bool) {
+        return _agreements[id].accepted;
+    }
+
+    function termsOf(uint256 id) external view returns (Terms memory) {
+        return _agreements[id].terms;
+    }
+
+    function cureDeadlineOf(uint256 id) external view returns (uint64) {
+        return _agreements[id].cureDeadline;
+    }
+
+    function auditorOf(uint256 id) external view returns (Auditor memory) {
+        return _agreements[id].auditor;
+    }
+
+    function pendingOf(uint256 id) external view returns (Check kind, uint64 requestedAt) {
+        Pending storage p = _agreements[id].pending;
+        return (p.kind, p.requestedAt);
+    }
+
+    function pendingResult(uint256 id) external view returns (ebool) {
+        return _agreements[id].pending.result;
+    }
+
+    function principalOf(uint256 id) external view returns (euint64) {
+        return _agreements[id].book.principal;
+    }
+
+    function collateralOf(uint256 id) external view returns (euint64) {
+        return _agreements[id].book.collateral;
+    }
+
+    function debtOf(uint256 id) external view returns (euint64) {
+        return _agreements[id].book.debt;
+    }
+
+    function thresholdsOf(uint256 id) external view returns (euint64 initBps, euint64 callBps, euint64 liqBps) {
+        Book storage b = _agreements[id].book;
+        return (b.initBps, b.callBps, b.liqBps);
+    }
+
+    function _settleCall(Agreement storage a, bool short) private {
+        if (a.status == Status.Active) {
+            if (short) {
+                a.status = Status.MarginCall;
+                a.cureDeadline = uint64(block.timestamp + a.terms.cureWindow);
+            }
+            return;
+        }
+        if (!short) {
+            a.status = Status.Active;
+            a.cureDeadline = 0;
+        } else if (block.timestamp >= a.cureDeadline) {
+            a.status = Status.Liquidatable;
+        }
+    }
+
+    function _settleLiquidation(Agreement storage a, bool short) private {
+        if (short) a.status = Status.Liquidatable;
+    }
+
+    function _settleClose(Agreement storage a, bool repaid) private {
+        if (!repaid) return;
+        euint64 collateral = a.book.collateral;
+        a.book.collateral = _share(a, FHE.asEuint64(0));
+        a.status = Status.Closed;
+        a.cureDeadline = 0;
+        _push(a.terms.collateralToken, a.terms.borrower, collateral);
+    }
+
+    function _settleSeize(Agreement storage a, Pending memory p, bool short) private {
+        if (!short) {
+            a.status = Status.Active;
+            a.cureDeadline = 0;
+            return;
+        }
+        a.book.collateral = _share(a, FHE.asEuint64(0));
+        a.book.debt = _share(a, FHE.asEuint64(0));
+        a.status = Status.Liquidated;
+        a.cureDeadline = 0;
+        _push(a.terms.collateralToken, a.terms.lender, p.seize);
+        _push(a.terms.collateralToken, a.terms.borrower, p.refund);
+    }
+
+    function _applyProposedAuditor(uint256 id, Agreement storage a) private {
+        Auditor storage au = a.auditor;
+        if (au.proposed == address(0)) return;
+        if (au.proposedUntil <= block.timestamp) revert InvalidTerms();
+        au.account = au.proposed;
+        au.until = au.proposedUntil;
+        au.proposed = address(0);
+        au.proposedUntil = 0;
+
+        Book storage b = a.book;
+        FHE.allow(b.principal, au.account);
+        FHE.allow(b.collateral, au.account);
+        FHE.allow(b.debt, au.account);
+        FHE.allow(b.initBps, au.account);
+        FHE.allow(b.callBps, au.account);
+        FHE.allow(b.liqBps, au.account);
+        emit AuditorSet(id, au.account, au.until);
+    }
+
+    function _covers(euint64 collateral, euint64 debt, euint64 bps, uint256 price) private returns (ebool) {
+        euint128 value = FHE.mul(FHE.asEuint128(collateral), uint128(price * BPS));
+        euint128 need = FHE.mul(FHE.mul(FHE.asEuint128(debt), uint128(DEBT_PRICE_SCALE)), FHE.asEuint128(bps));
+        return FHE.ge(value, need);
+    }
+
+    function _price(Agreement storage a) private view returns (uint256 price) {
+        IPriceFeed feed = a.terms.priceFeed;
+        (, int256 answer,, uint256 updatedAt,) = feed.latestRoundData();
+        if (answer <= 0) revert InvalidPrice();
+        if (block.timestamp > updatedAt + maxPriceAge) revert StalePrice();
+        uint8 decimals = feed.decimals();
+        if (decimals == 8) price = uint256(answer);
+        else if (decimals > 8) price = uint256(answer) / 10 ** (decimals - 8);
+        else price = uint256(answer) * 10 ** (8 - decimals);
+        if (price == 0 || price > type(uint64).max) revert InvalidPrice();
+    }
+
+    function _push(IERC7984 token, address to, euint64 amount) private {
+        FHE.allowTransient(amount, address(token));
+        token.confidentialTransfer(to, amount);
+    }
+
+    function _setPending(uint256 id, Agreement storage a, Check kind, ebool result) private {
+        FHE.allowThis(result);
+        FHE.makePubliclyDecryptable(result);
+        a.pending.kind = kind;
+        a.pending.requestedAt = uint64(block.timestamp);
+        a.pending.result = result;
+        emit CheckRequested(id, kind, FHE.toBytes32(result));
+    }
+
+    function _invalidatePending(uint256 id, Agreement storage a) private {
+        Check kind = a.pending.kind;
+        if (kind == Check.None) return;
+        if (kind == Check.Seize && block.timestamp <= a.pending.requestedAt + REQUEST_TTL) revert CheckPending();
+        delete a.pending;
+        emit CheckCancelled(id, kind);
+    }
+
+    function _share(Agreement storage a, euint64 value) private returns (euint64) {
+        FHE.allowThis(value);
+        FHE.allow(value, a.terms.lender);
+        FHE.allow(value, a.terms.borrower);
+        Auditor storage au = a.auditor;
+        if (au.account != address(0) && block.timestamp <= au.until) FHE.allow(value, au.account);
+        return value;
+    }
+
+    function _isParty(Agreement storage a, address who) private view returns (bool) {
+        if (who == a.terms.lender || who == a.terms.borrower) return true;
+        Auditor storage au = a.auditor;
+        return who == au.account && block.timestamp <= au.until;
+    }
+
+    function _get(uint256 id) private view returns (Agreement storage a) {
+        a = _agreements[id];
+        if (a.status == Status.None) revert UnknownAgreement();
+    }
+
+    function _borrowerOnly(uint256 id) private view returns (Agreement storage a) {
+        a = _get(id);
+        if (msg.sender != a.terms.borrower) revert NotBorrower();
+    }
+
+    function _acceptedBorrowerOnly(uint256 id) private view returns (Agreement storage a) {
+        a = _borrowerOnly(id);
+        if (!a.accepted) revert NotAccepted();
+    }
+
+    function _bit(Status s) private pure returns (uint256) {
+        return uint256(1) << uint8(s);
+    }
+
+    function _requireStatus(Agreement storage a, uint256 allowed) private view {
+        if (allowed & _bit(a.status) == 0) revert WrongStatus();
+    }
+
+    function _requireNoLivePending(Agreement storage a) private view {
+        Pending storage p = a.pending;
+        if (p.kind != Check.None && block.timestamp <= p.requestedAt + REQUEST_TTL) revert CheckPending();
+    }
+}

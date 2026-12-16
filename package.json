@@ -1,0 +1,10 @@
+{
+  "name": "calpix",
+  "private": true,
+  "license": "BSD-3-Clause-Clear",
+  "dependencies": {
+    "@openzeppelin/confidential-contracts": "0.5.3",
+    "@openzeppelin/contracts": "5.6.1",
+    "@openzeppelin/contracts-upgradeable": "5.6.1"
+  }
+}
