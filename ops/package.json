@@ -1,0 +1,9 @@
+{
+  "name": "calpix-ops",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@zama-fhe/relayer-sdk": "0.4.5",
+    "ethers": "6.15.0"
+  }
+}
