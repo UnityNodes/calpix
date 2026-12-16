@@ -3,7 +3,7 @@
 import { ArrowRightIcon, ArrowUpRightIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ADDR, EXPLORER } from "@/lib/config";
+import { EXPLORER } from "@/lib/config";
 import { LEAVES } from "@/lib/proof";
 import { createDither, type Frame } from "./dither";
 
@@ -73,9 +73,6 @@ export function BitHero() {
             <Link href="/app" className="cx-btn cx-btn-solid">
               Open the app <ArrowRightIcon size={16} weight="bold" />
             </Link>
-            <a href={`${EXPLORER}/address/${ADDR.escrow}`} target="_blank" rel="noreferrer" className="cx-btn bg-ink/70">
-              Contract on BscScan
-            </a>
           </div>
         </div>
 
