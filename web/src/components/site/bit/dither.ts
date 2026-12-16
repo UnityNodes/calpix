@@ -41,11 +41,11 @@ export function createDither(canvas: HTMLCanvasElement, cell: number, compact: b
   function glyphField(bit: number) {
     gctx.clearRect(0, 0, w, h);
     gctx.fillStyle = "#fff";
-    const size = compact ? h * 0.95 : Math.min(h * 0.7, w * 0.4);
+    const size = compact ? h * 0.78 : Math.min(h * 0.7, w * 0.4);
     gctx.font = `800 ${size}px Panchang, sans-serif`;
     gctx.textAlign = "center";
     gctx.textBaseline = "middle";
-    gctx.fillText(String(bit), w * (compact ? 0.24 : 0.74), h * (compact ? 0.52 : 0.42));
+    gctx.fillText(String(bit), w * (compact ? 0.3 : 0.74), h * (compact ? 0.52 : 0.42));
     return gctx.getImageData(0, 0, w, h).data;
   }
 

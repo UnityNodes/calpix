@@ -8,7 +8,7 @@ import { cipherOf } from "./cipher";
 
 const TONE = { peach: "text-peach", tide: "text-tide", coral: "text-coral" } as const;
 
-export function LensRecord() {
+export function Record() {
   const [open, setOpen] = useState<number | null>(null);
   return (
     <section className="mx-auto max-w-[90rem] px-6 py-24 md:px-12 md:py-32">

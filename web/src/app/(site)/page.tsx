@@ -1,11 +1,13 @@
-import { CountingHouse } from "@/components/site/counting-house";
+import { BitHero } from "@/components/site/bit/bit-hero";
 import { SiteHeader, SiteSections } from "@/components/site/frame";
+import { Record } from "@/components/site/record";
 
 export default function Home() {
   return (
     <main>
       <SiteHeader />
-      <CountingHouse />
+      <BitHero />
+      <Record />
       <SiteSections />
     </main>
   );
