@@ -1,0 +1,91 @@
+"use client";
+
+import { LockSimpleIcon, LockSimpleOpenIcon } from "@phosphor-icons/react";
+import { useState } from "react";
+import { useAccount, useWalletClient } from "wagmi";
+import { readHandles, type Agreement } from "@/lib/chain";
+import { ADDR } from "@/lib/config";
+import { unseal } from "@/lib/fhe";
+import { bnbFromUnits, pct, units } from "@/lib/format";
+import { explain } from "@/lib/tx";
+
+type Book = { principal: bigint; debt: bigint; collateral: bigint; initBps: bigint; callBps: bigint; liqBps: bigint };
+
+export function SealedBook({ a, price }: { a: Agreement; price?: number }) {
+  const { data: wallet } = useWalletClient();
+  const { address } = useAccount();
+  const [book, setBook] = useState<Book | null>(null);
+  const [state, setState] = useState<"idle" | "busy" | "error">("idle");
+  const [message, setMessage] = useState("");
+
+  const open = async () => {
+    if (!wallet) return;
+    setState("busy");
+    setMessage("");
+    try {
+      const h = await readHandles(a.id);
+      const items = [h.principal, h.debt, h.collateral, h.initBps, h.callBps, h.liqBps].map((handle) => ({ handle, contract: ADDR.escrow }));
+      const out = await unseal(wallet, items);
+      setBook({
+        principal: out[h.principal],
+        debt: out[h.debt],
+        collateral: out[h.collateral],
+        initBps: out[h.initBps],
+        callBps: out[h.callBps],
+        liqBps: out[h.liqBps],
+      });
+      setState("idle");
+    } catch (e) {
+      const text = explain(e);
+      setMessage(/not (authorized|allowed)|acl|permission/i.test(text) ? "This wallet has no read access to this agreement." : text);
+      setState("error");
+    }
+  };
+
+  const ratio = book && price && book.debt > 0n ? (Number(book.collateral) * price * 1e4) / (Number(book.debt) * 1e6) / 1e4 : null;
+  const rows: Array<[string, string | null]> = [
+    ["Principal", book ? `${units(book.principal)} cUSDC` : null],
+    ["Debt now", book ? `${units(book.debt)} cUSDC` : null],
+    ["Collateral", book ? `${bnbFromUnits(book.collateral)} cWBNB` : null],
+    ["Opening ratio", book ? pct(book.initBps) : null],
+    ["Call line", book ? pct(book.callBps) : null],
+    ["Liquidation line", book ? pct(book.liqBps) : null],
+  ];
+
+  return (
+    <section className="leaf p-5 md:p-6">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-display text-sm font-bold tracking-[0.12em] uppercase">Sealed book</h2>
+        {address && (
+          <button type="button" className="cx-btn h-9 px-3 text-[13px]" disabled={state === "busy"} onClick={open}>
+            {book ? <LockSimpleOpenIcon size={15} weight="bold" /> : <LockSimpleIcon size={15} weight="bold" />}
+            {state === "busy" ? "Sign in wallet" : book ? "Read again" : "Unseal"}
+          </button>
+        )}
+      </div>
+      <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+        {rows.map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-[11px] tracking-[0.14em] text-dim uppercase">{label}</dt>
+            <dd className="mt-1 font-mono text-[15px]">{value ?? <span className="sealed">0x•••••••</span>}</dd>
+          </div>
+        ))}
+      </dl>
+      {ratio !== null && (
+        <p className="mt-5 border-t border-crease pt-4 text-sm">
+          Ratio at the current price:{" "}
+          <span
+            className={`font-mono font-semibold ${
+              book && ratio * 1e4 < Number(book.callBps) ? "text-coral" : "text-tide"
+            }`}
+          >
+            {(ratio * 100).toFixed(1)}%
+          </span>
+          <span className="text-dim"> · computed in this browser, never published</span>
+        </p>
+      )}
+      {message && <p className="mt-4 text-sm text-coral">{message}</p>}
+      {!address && <p className="mt-4 text-sm text-dim">Connect the wallet of the lender, the borrower or the auditor to unseal.</p>}
+    </section>
+  );
+}

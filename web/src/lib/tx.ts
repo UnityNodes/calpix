@@ -1,0 +1,34 @@
+"use client";
+
+import { BaseError, ContractFunctionRevertedError } from "viem";
+
+const FRIENDLY: Record<string, string> = {
+  InvalidParty: "One of the addresses is missing or repeats another party.",
+  InvalidTerms: "These terms are out of range.",
+  NotLender: "Only the lender can do this.",
+  NotBorrower: "Only the borrower can do this.",
+  NotParty: "Only the lender, the borrower or the active auditor can do this.",
+  NotAccepted: "The borrower has not accepted the terms yet.",
+  WrongStatus: "The agreement is not in a state that allows this.",
+  CheckPending: "A check is already waiting to be settled.",
+  NoPendingCheck: "There is no check to settle.",
+  RequestExpired: "The check is older than an hour. Request a new one.",
+  StalePrice: "The price feed is older than a day.",
+  InvalidPrice: "The price feed returned an unusable value.",
+  UnknownAgreement: "No agreement with this number.",
+  NotOwner: "Only the owner of the demo feed can move its price.",
+};
+
+export function explain(error: unknown) {
+  if (error instanceof BaseError) {
+    const revert = error.walk((e) => e instanceof ContractFunctionRevertedError);
+    if (revert instanceof ContractFunctionRevertedError) {
+      const name = revert.data?.errorName;
+      if (name && FRIENDLY[name]) return FRIENDLY[name];
+      if (name) return name;
+    }
+    if (error.shortMessage.toLowerCase().includes("user rejected")) return "You rejected the request in your wallet.";
+    return error.shortMessage;
+  }
+  return error instanceof Error ? error.message : String(error);
+}

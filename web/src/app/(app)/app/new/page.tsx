@@ -1,0 +1,163 @@
+"use client";
+
+import { LockSimpleIcon } from "@phosphor-icons/react";
+import { useRouter } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import { decodeEventLog, isAddress, parseUnits, zeroAddress } from "viem";
+import { Steps } from "@/components/app/steps";
+import { ADDR } from "@/lib/config";
+import { escrowAbi } from "@/lib/escrow-abi";
+import { encrypt64 } from "@/lib/fhe";
+import { useRunner } from "@/lib/hooks";
+
+const CURE = [
+  { label: "2 minutes (demo)", seconds: 120 },
+  { label: "1 hour", seconds: 3600 },
+  { label: "12 hours", seconds: 43200 },
+  { label: "24 hours", seconds: 86400 },
+];
+
+function Field({ label, hint, sealed, children }: { label: string; hint?: string; sealed?: boolean; children: ReactNode }) {
+  return (
+    <label className="grid gap-1.5">
+      <span className="flex items-center gap-1.5 text-[11px] tracking-[0.16em] text-dim uppercase">
+        {sealed && <LockSimpleIcon size={12} weight="bold" className="text-peach" />}
+        {label}
+      </span>
+      {children}
+      {hint && <span className="text-xs text-dim">{hint}</span>}
+    </label>
+  );
+}
+
+export default function NewAgreement() {
+  const router = useRouter();
+  const { run, write, step, steps, error, busy, address } = useRunner();
+  const [form, setForm] = useState({
+    borrower: "",
+    auditor: "",
+    feed: ADDR.demoFeed as string,
+    cure: 120,
+    penalty: "5",
+    principal: "10",
+    init: "174",
+    call: "153",
+    liq: "143",
+  });
+  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  const bps = (v: string) => BigInt(Math.round(Number(v) * 100));
+  const ratiosOk = Number(form.init) >= Number(form.call) && Number(form.call) >= Number(form.liq) && Number(form.liq) >= 100;
+  const borrowerOk = isAddress(form.borrower) && form.borrower.toLowerCase() !== address?.toLowerCase();
+  const auditorOk = form.auditor === "" || (isAddress(form.auditor) && form.auditor.toLowerCase() !== form.borrower.toLowerCase());
+  const valid = Boolean(address) && borrowerOk && auditorOk && ratiosOk && Number(form.principal) > 0 && Number(form.penalty) <= 20;
+
+  const submit = () =>
+    run(async () => {
+      if (!address) throw new Error("Connect a wallet first");
+      const sealed = await step("Encrypt principal and ratios in this browser", () =>
+        encrypt64(address, [parseUnits(form.principal, 6), bps(form.init), bps(form.call), bps(form.liq)]),
+      );
+      const params = {
+        borrower: form.borrower as `0x${string}`,
+        auditor: (form.auditor || zeroAddress) as `0x${string}`,
+        auditorUntil: form.auditor ? BigInt(Math.floor(Date.now() / 1000) + 30 * 86400) : 0n,
+        collateralToken: ADDR.cwbnb,
+        debtToken: ADDR.cusdc,
+        priceFeed: form.feed as `0x${string}`,
+        cureWindow: form.cure,
+        penaltyBps: Number(bps(form.penalty)),
+      };
+      const receipt = await write("Open the agreement", {
+        address: ADDR.escrow,
+        abi: escrowAbi,
+        functionName: "open",
+        args: [params, ...sealed.handles, sealed.proof],
+      });
+      for (const log of receipt.logs) {
+        try {
+          const ev = decodeEventLog({ abi: escrowAbi, data: log.data, topics: log.topics });
+          if (ev.eventName === "Opened") {
+            router.push(`/app/a/${(ev.args as { id: bigint }).id}`);
+            return;
+          }
+        } catch {}
+      }
+    });
+
+  return (
+    <div className="grid gap-10 lg:grid-cols-[1fr_20rem]">
+      <div>
+        <h1 className="font-display text-2xl font-bold tracking-wide uppercase">New agreement</h1>
+        <p className="mt-2 max-w-[60ch] text-sm text-paper/70">
+          You are the lender. Fields with a lock are encrypted before they leave this page; the rest is public on chain.
+        </p>
+
+        <div className="mt-8 grid gap-8">
+          <fieldset className="leaf grid gap-5 p-5 md:grid-cols-2 md:p-6">
+            <legend className="sr-only">Parties</legend>
+            <Field label="Borrower address" hint={form.borrower && !borrowerOk ? "Enter another wallet's address." : undefined}>
+              <input className="cx-input" value={form.borrower} onChange={set("borrower")} placeholder="0x…" spellCheck={false} />
+            </Field>
+            <Field label="Auditor address, optional" hint="Gets read access for 30 days once the borrower accepts.">
+              <input className="cx-input" value={form.auditor} onChange={set("auditor")} placeholder="0x…" spellCheck={false} />
+            </Field>
+          </fieldset>
+
+          <fieldset className="leaf grid gap-5 p-5 md:grid-cols-2 md:p-6">
+            <legend className="sr-only">Sealed terms</legend>
+            <Field label="Principal, cUSDC" sealed>
+              <input className="cx-input" inputMode="decimal" value={form.principal} onChange={set("principal")} />
+            </Field>
+            <Field label="Opening ratio, %" sealed hint="Collateral value over debt needed to draw.">
+              <input className="cx-input" inputMode="decimal" value={form.init} onChange={set("init")} />
+            </Field>
+            <Field label="Call line, %" sealed hint="Below this, a check starts the cure window.">
+              <input className="cx-input" inputMode="decimal" value={form.call} onChange={set("call")} />
+            </Field>
+            <Field
+              label="Liquidation line, %"
+              sealed
+              hint={ratiosOk ? "Below this, a check makes the loan liquidatable at once." : "Keep opening ≥ call ≥ liquidation ≥ 100."}
+            >
+              <input className="cx-input" inputMode="decimal" value={form.liq} onChange={set("liq")} />
+            </Field>
+          </fieldset>
+
+          <fieldset className="leaf grid gap-5 p-5 md:grid-cols-3 md:p-6">
+            <legend className="sr-only">Public terms</legend>
+            <Field label="Price feed">
+              <select className="cx-input" value={form.feed} onChange={set("feed")}>
+                <option value={ADDR.demoFeed}>Demo BNB/USD, set by hand</option>
+                <option value={ADDR.chainlinkBnbUsd}>Chainlink BNB/USD</option>
+              </select>
+            </Field>
+            <Field label="Cure window">
+              <select className="cx-input" value={form.cure} onChange={(e) => setForm((f) => ({ ...f, cure: Number(e.target.value) }))}>
+                {CURE.map((c) => (
+                  <option key={c.seconds} value={c.seconds}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Penalty, %" hint="Up to 20%.">
+              <input className="cx-input" inputMode="decimal" value={form.penalty} onChange={set("penalty")} />
+            </Field>
+          </fieldset>
+        </div>
+      </div>
+
+      <aside className="grid content-start gap-4 lg:sticky lg:top-8">
+        <div className="leaf p-5">
+          <h2 className="font-display text-sm font-bold tracking-[0.12em] uppercase">Collateral and loan</h2>
+          <p className="mt-3 text-sm text-paper/75">Borrower pledges cWBNB, lender lends cUSDC. Both are Zama confidential tokens on BSC testnet.</p>
+          <button type="button" className="cx-btn cx-btn-solid mt-5 w-full justify-center" disabled={!valid || busy} onClick={submit}>
+            {busy ? "Working" : address ? "Encrypt and open" : "Connect a wallet"}
+          </button>
+          <Steps steps={steps} error={error} />
+        </div>
+      </aside>
+    </div>
+  );
+}

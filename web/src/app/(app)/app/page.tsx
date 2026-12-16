@@ -1,0 +1,132 @@
+"use client";
+
+import Link from "next/link";
+import { useAccount } from "wagmi";
+import { statusLabel, statusTone } from "@/components/app/status-strip";
+import { WalletPrep } from "@/components/app/wallet-prep";
+import { Numeral } from "@/components/glyphs";
+import type { Agreement } from "@/lib/chain";
+import { FEEDS, TOKENS } from "@/lib/config";
+import { duration, short } from "@/lib/format";
+import { useAgreements } from "@/lib/hooks";
+
+function roleOf(a: Agreement, me?: string) {
+  if (!me) return null;
+  const m = me.toLowerCase();
+  if (a.lender.toLowerCase() === m) return "Lender";
+  if (a.borrower.toLowerCase() === m) return "Borrower";
+  if (a.auditor.account.toLowerCase() === m || a.auditor.proposed.toLowerCase() === m) return "Auditor";
+  return null;
+}
+
+function Row({ a, role }: { a: Agreement; role: string | null }) {
+  return (
+    <li>
+      <Link
+        href={`/app/a/${a.id}`}
+        className="leaf grid grid-cols-[3.5rem_1fr_auto] items-center gap-4 px-4 py-4 transition-colors hover:bg-leaf-2 md:grid-cols-[4rem_1.2fr_1fr_1fr_auto] md:px-5"
+      >
+        <span className="font-display text-lg font-bold">#{a.id.toString()}</span>
+        <div className="min-w-0">
+          <p className={`text-sm font-semibold ${statusTone(a.status)}`}>{statusLabel(a.status)}</p>
+          <p className="truncate font-mono text-[12px] text-dim">
+            {short(a.lender)} → {short(a.borrower)}
+          </p>
+        </div>
+        <p className="hidden text-sm text-paper/80 md:block">
+          {TOKENS[a.collateralToken.toLowerCase()]?.symbol ?? short(a.collateralToken)} for{" "}
+          {TOKENS[a.debtToken.toLowerCase()]?.symbol ?? short(a.debtToken)}
+        </p>
+        <p className="hidden text-sm text-dim md:block">
+          {FEEDS[a.priceFeed.toLowerCase()]?.demo ? "Demo price" : "Chainlink"} · cure {duration(a.cureWindow)}
+        </p>
+        <span className="text-right text-[11px] tracking-[0.14em] text-peach uppercase">{role ?? ""}</span>
+      </Link>
+    </li>
+  );
+}
+
+export default function Agreements() {
+  const { address } = useAccount();
+  const { data, isLoading, error } = useAgreements();
+  const mine = (data ?? []).filter((a) => roleOf(a, address));
+  const others = (data ?? []).filter((a) => !roleOf(a, address));
+
+  return (
+    <div className="grid gap-10 lg:grid-cols-[1fr_22rem]">
+      <div>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="font-display text-2xl font-bold tracking-wide uppercase">Agreements</h1>
+            <p className="mt-2 max-w-[56ch] text-sm text-paper/70">
+              Every agreement on the escrow is listed. Without a role in one, you see what everyone sees: parties, tokens, status.
+            </p>
+          </div>
+          <Link href="/app/new" className="cx-btn cx-btn-solid">
+            New agreement
+          </Link>
+        </div>
+
+        {isLoading && (
+          <ul className="mt-8 grid gap-px">
+            {[0, 1, 2].map((i) => (
+              <li key={i} className="skeleton h-[72px]" />
+            ))}
+          </ul>
+        )}
+        {error && <p className="mt-8 text-coral">Could not read the escrow: {String(error)}</p>}
+
+        {data && address && (
+          <section className="mt-8">
+            <h2 className="mb-3 text-[11px] tracking-[0.18em] text-dim uppercase">Yours</h2>
+            {mine.length ? (
+              <ul className="grid gap-px">
+                {mine.map((a) => (
+                  <Row key={a.id.toString()} a={a} role={roleOf(a, address)} />
+                ))}
+              </ul>
+            ) : (
+              <div className="leaf flex items-center gap-4 px-5 py-6 text-sm text-paper/70">
+                <Numeral n={0} className="text-dim" />
+                <span>
+                  This wallet is not party to any agreement yet. <Link href="/app/new" className="text-peach underline underline-offset-4">Open one</Link>{" "}
+                  as the lender, or ask a lender to name your address as borrower.
+                </span>
+              </div>
+            )}
+          </section>
+        )}
+
+        {data && (
+          <section className="mt-10">
+            <h2 className="mb-3 text-[11px] tracking-[0.18em] text-dim uppercase">{address ? "Others" : "All"}</h2>
+            {others.length ? (
+              <ul className="grid gap-px">
+                {others.map((a) => (
+                  <Row key={a.id.toString()} a={a} role={null} />
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-dim">None.</p>
+            )}
+          </section>
+        )}
+      </div>
+
+      <aside className="grid content-start gap-4">
+        {address ? (
+          <WalletPrep />
+        ) : (
+          <div className="leaf p-5 text-sm text-paper/75">Connect a wallet on BSC testnet to open agreements and read your own.</div>
+        )}
+        <p className="text-xs text-dim">
+          Need tBNB for gas?{" "}
+          <a href="https://www.bnbchain.org/en/testnet-faucet" target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-paper">
+            BNB Chain testnet faucet
+          </a>
+          .
+        </p>
+      </aside>
+    </div>
+  );
+}
