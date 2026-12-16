@@ -88,7 +88,7 @@ export default function NewAgreement() {
   return (
     <div className="grid gap-10 lg:grid-cols-[1fr_20rem]">
       <div>
-        <h1 className="font-display text-2xl font-bold tracking-wide uppercase">New agreement</h1>
+        <h1 className="font-display text-[clamp(2rem,5vw,3.4rem)] leading-none font-extrabold text-peach uppercase">New agreement</h1>
         <p className="mt-2 max-w-[60ch] text-sm text-paper/70">
           You are the lender. Fields with a lock are encrypted before they leave this page; the rest is public on chain.
         </p>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useAccount } from "wagmi";
+import { Scale, tiltFor } from "@/components/app/scale";
 import { statusLabel, statusTone } from "@/components/app/status-strip";
 import { WalletPrep } from "@/components/app/wallet-prep";
 import { Numeral } from "@/components/glyphs";
@@ -24,8 +25,9 @@ function Row({ a, role }: { a: Agreement; role: string | null }) {
     <li>
       <Link
         href={`/app/a/${a.id}`}
-        className="leaf grid grid-cols-[3.5rem_1fr_auto] items-center gap-4 px-4 py-4 transition-colors hover:bg-leaf-2 md:grid-cols-[4rem_1.2fr_1fr_1fr_auto] md:px-5"
+        className="leaf grid grid-cols-[4.5rem_3rem_1fr_auto] items-center gap-4 px-4 py-3 transition-colors hover:bg-leaf-2 md:grid-cols-[5rem_4rem_1.2fr_1fr_1fr_auto] md:px-5"
       >
+        <Scale status={a.status} tilt={tiltFor(a.status)} className="w-full" />
         <span className="font-display text-lg font-bold">#{a.id.toString()}</span>
         <div className="min-w-0">
           <p className={`text-sm font-semibold ${statusTone(a.status)}`}>{statusLabel(a.status)}</p>
@@ -57,7 +59,7 @@ export default function Agreements() {
       <div>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="font-display text-2xl font-bold tracking-wide uppercase">Agreements</h1>
+            <h1 className="font-display text-[clamp(2rem,5vw,3.4rem)] leading-none font-extrabold text-peach uppercase">Agreements</h1>
             <p className="mt-2 max-w-[56ch] text-sm text-paper/70">
               Every agreement on the escrow is listed. Without a role in one, you see what everyone sees: parties, tokens, status.
             </p>

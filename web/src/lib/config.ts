@@ -10,7 +10,12 @@ export const ADDR = {
   demoFeed: deployment.DemoPriceFeed as `0x${string}`,
 };
 
-export const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL ?? "https://bsc-testnet-rpc.publicnode.com";
+export const RPC_URLS = [
+  process.env.NEXT_PUBLIC_RPC_URL ?? "https://bsc-testnet-rpc.publicnode.com",
+  "https://data-seed-prebsc-1-s1.bnbchain.org:8545",
+  "https://data-seed-prebsc-2-s1.bnbchain.org:8545",
+];
+export const RPC_URL = RPC_URLS[0];
 export const EXPLORER = "https://testnet.bscscan.com";
 export const COLLATERAL_SCALE = 10n ** 12n;
 export const UNITS = 10n ** 6n;

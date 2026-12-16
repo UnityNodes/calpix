@@ -11,7 +11,7 @@ import { explain } from "@/lib/tx";
 
 type Book = { principal: bigint; debt: bigint; collateral: bigint; initBps: bigint; callBps: bigint; liqBps: bigint };
 
-export function SealedBook({ a, price }: { a: Agreement; price?: number }) {
+export function SealedBook({ a, price, onRead }: { a: Agreement; price?: number; onRead?: (ratio: number | null, callBps: number) => void }) {
   const { data: wallet } = useWalletClient();
   const { address } = useAccount();
   const [book, setBook] = useState<Book | null>(null);
@@ -26,14 +26,16 @@ export function SealedBook({ a, price }: { a: Agreement; price?: number }) {
       const h = await readHandles(a.id);
       const items = [h.principal, h.debt, h.collateral, h.initBps, h.callBps, h.liqBps].map((handle) => ({ handle, contract: ADDR.escrow }));
       const out = await unseal(wallet, items);
-      setBook({
+      const next = {
         principal: out[h.principal],
         debt: out[h.debt],
         collateral: out[h.collateral],
         initBps: out[h.initBps],
         callBps: out[h.callBps],
         liqBps: out[h.liqBps],
-      });
+      };
+      setBook(next);
+      if (onRead && price && next.debt > 0n) onRead((Number(next.collateral) * price) / Number(next.debt), Number(next.callBps));
       setState("idle");
     } catch (e) {
       const text = explain(e);

@@ -30,7 +30,7 @@ export function duration(seconds: number) {
   const m = Math.floor((seconds % 3600) / 60);
   const s = seconds % 60;
   if (d > 0) return `${d}d ${h}h`;
-  if (h > 0) return `${h}h ${String(m).padStart(2, "0")}m`;
-  if (m > 0) return `${m}m ${String(s).padStart(2, "0")}s`;
+  if (h > 0) return m ? `${h}h ${String(m).padStart(2, "0")}m` : `${h}h`;
+  if (m > 0) return s ? `${m}m ${String(s).padStart(2, "0")}s` : `${m}m`;
   return `${s}s`;
 }

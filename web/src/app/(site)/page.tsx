@@ -1,11 +1,10 @@
-import { ArrowRightIcon, CheckIcon, MinusIcon } from "@phosphor-icons/react/dist/ssr";
+import { CheckIcon, MinusIcon } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { Brand } from "@/components/brand";
 import { Numeral } from "@/components/glyphs";
-import { Codex } from "@/components/site/codex";
-import { Cover } from "@/components/site/cover";
+import { CountingHouse } from "@/components/site/counting-house";
 import { ADDR, EXPLORER } from "@/lib/config";
-import { MATRIX, ROLES, RUN } from "@/lib/proof";
+import { MATRIX, ROLES } from "@/lib/proof";
 
 const BUYERS = [
   {
@@ -25,60 +24,26 @@ const BUYERS = [
 export default function Home() {
   return (
     <main>
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
-        <Brand />
-        <nav className="flex items-center gap-6 text-sm">
-          <a href="#codex" className="hidden text-dim hover:text-paper sm:inline">
-            How it runs
-          </a>
-          <a href="#access" className="hidden text-dim hover:text-paper sm:inline">
-            Who sees what
-          </a>
-          <Link href="/app" className="cx-btn">
-            Open app
-          </Link>
-        </nav>
+      <header className="fixed inset-x-0 top-0 z-30 border-b border-white/5 bg-ink/55 backdrop-blur-md">
+        <div className="mx-auto flex max-w-[90rem] items-center justify-between px-6 py-4 md:px-12">
+          <Brand />
+          <nav className="flex items-center gap-6 text-sm">
+            <a href="#access" className="hidden text-paper/70 hover:text-paper sm:inline">
+              Who sees what
+            </a>
+            <a href="#for" className="hidden text-paper/70 hover:text-paper sm:inline">
+              Who it is for
+            </a>
+            <Link href="/app" className="cx-btn cx-btn-solid h-10">
+              Open app
+            </Link>
+          </nav>
+        </div>
       </header>
 
-      <section className="mx-auto max-w-6xl px-6 pt-14 pb-14 md:pt-24 md:pb-16">
-        <p className="font-mono text-[12px] tracking-[0.2em] text-peach uppercase">Bilateral collateral escrow on BNB Chain</p>
-        <h1 className="font-display mt-6 max-w-[16ch] text-[clamp(2.1rem,6.4vw,5rem)] leading-[1.02] font-bold uppercase">
-          Margin terms only the two of you can read
-        </h1>
-        <div className="mt-10 grid gap-10 md:grid-cols-[1.2fr_1fr] md:items-end">
-          <p className="max-w-[52ch] text-lg leading-relaxed text-paper/85">
-            A lender and a borrower agree on principal, collateral and the ratios that trigger a margin call. Calpix keeps every one
-            of those numbers encrypted with Zama FHE, while the contract still calls margin, waits out the cure window and
-            liquidates on its own.
-          </p>
-          <div className="flex flex-wrap gap-3 md:justify-end">
-            <Link href="/app" className="cx-btn cx-btn-solid">
-              Open an agreement
-              <ArrowRightIcon size={16} weight="bold" />
-            </Link>
-            <a href={`${EXPLORER}/address/${ADDR.escrow}`} target="_blank" rel="noreferrer" className="cx-btn">
-              Contract on BscScan
-            </a>
-          </div>
-        </div>
-      </section>
+      <CountingHouse />
 
-      <div className="pb-20">
-        <Cover />
-      </div>
-
-      <section id="codex" className="border-t border-crease">
-        <div className="mx-auto max-w-6xl px-6 pt-16 pb-10">
-          <h2 className="font-display text-xl font-bold tracking-wide uppercase md:text-2xl">One agreement, six leaves</h2>
-          <p className="mt-3 max-w-[60ch] text-paper/75">
-            Agreement #{RUN.agreement} on BSC testnet, run on {RUN.date}. Each leaf links to its transaction, where you can check
-            that the amounts are not there.
-          </p>
-        </div>
-        <Codex />
-      </section>
-
-      <section id="access" className="mx-auto max-w-6xl px-6 py-24">
+      <section id="access" className="relative z-10 mx-auto max-w-6xl px-6 py-24">
         <h2 className="font-display text-xl font-bold tracking-wide uppercase md:text-2xl">Who sees what</h2>
         <p className="mt-3 max-w-[60ch] text-paper/75">
           Read access is written into the contract. The auditor gets it only after the borrower accepts them, and loses it on the
@@ -118,7 +83,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="border-t border-crease">
+      <section id="for" className="border-t border-crease">
         <div className="mx-auto grid max-w-6xl gap-px px-6 py-24 md:grid-cols-[1fr_2fr]">
           <h2 className="font-display text-xl font-bold tracking-wide uppercase md:text-2xl">Who it is for</h2>
           <ul className="grid gap-8">

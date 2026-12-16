@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { Actions } from "@/components/app/actions";
 import { DemoPrice } from "@/components/app/demo-price";
 import { SealedBook } from "@/components/app/sealed-book";
+import { Scale, tiltFor } from "@/components/app/scale";
 import { StatusStrip, statusLabel, statusTone } from "@/components/app/status-strip";
 import { feedAbi } from "@/lib/abi";
 import { publicClient, readPrice } from "@/lib/chain";
@@ -39,6 +40,7 @@ export default function AgreementPage() {
   const id = BigInt(params.id);
   const { data: a, isLoading, error } = useAgreement(id);
   const now = useNow();
+  const [read, setRead] = useState<{ ratio: number | null; callBps: number } | null>(null);
   const price = useQuery({
     queryKey: ["price", a?.priceFeed],
     enabled: Boolean(a),
@@ -87,23 +89,27 @@ export default function AgreementPage() {
 
   return (
     <div className="grid gap-8">
-      <div>
-        <p className="font-mono text-[12px] text-dim">Agreement</p>
-        <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-          <h1 className="font-display text-4xl font-bold">#{a.id.toString()}</h1>
-          <p className={`text-lg font-semibold ${statusTone(a.status)}`}>{statusLabel(a.status)}</p>
+      <div className="leaf grid items-center gap-6 overflow-hidden p-6 md:grid-cols-[1fr_minmax(0,26rem)] md:p-10">
+        <div>
+          <p className="font-mono text-[12px] tracking-[0.2em] text-dim uppercase">Agreement</p>
+          <h1 className="font-display mt-2 text-[clamp(3rem,9vw,6rem)] leading-none font-extrabold">#{a.id.toString()}</h1>
+          <p className={`font-display mt-4 text-2xl font-bold uppercase ${statusTone(a.status)}`}>{statusLabel(a.status)}</p>
           {a.status === "MarginCall" && (
-            <p className="font-mono text-sm text-coral">{left > 0 ? `cure window ends in ${duration(left)}` : "cure window over, check again"}</p>
+            <p className="mt-2 font-mono text-sm text-coral">{left > 0 ? `cure window ends in ${duration(left)}` : "cure window over, check again"}</p>
           )}
+          <p className="mt-5 max-w-[46ch] text-sm text-paper/70">
+            {read?.ratio != null
+              ? `Unsealed in this browser: ratio ${(read.ratio * 100).toFixed(1)}% against a call line of ${pct(read.callBps)}. The scale shows it; the chain does not.`
+              : "The scale leans by status only. Unseal the book to weigh it by the real, encrypted ratio."}
+          </p>
         </div>
-        <div className="mt-5">
-          <StatusStrip status={a.status} />
-        </div>
+        <Scale status={a.status} tilt={tiltFor(a.status, read?.ratio, read?.callBps)} className="w-full" />
       </div>
+      <StatusStrip status={a.status} />
 
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
         <div className="grid content-start gap-6">
-          <SealedBook a={a} price={price.data?.usd} />
+          <SealedBook a={a} price={price.data?.usd} onRead={(ratio, callBps) => setRead({ ratio, callBps })} />
           <section className="leaf p-5 md:p-6">
             <h2 className="font-display text-sm font-bold tracking-[0.12em] uppercase">Public record</h2>
             <dl className="mt-5 grid gap-x-6 gap-y-4 sm:grid-cols-2">
