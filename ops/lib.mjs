@@ -1,0 +1,109 @@
+import { readFileSync } from "node:fs";
+import { createInstance } from "@zama-fhe/relayer-sdk/node";
+import { Wallet, JsonRpcProvider, Contract, hexlify, parseUnits } from "ethers";
+
+export const deployments = JSON.parse(readFileSync(new URL("../deployments/bsc-testnet.json", import.meta.url)));
+export const RPC = process.env.BSC_SEND_RPC ?? "https://data-seed-prebsc-1-s1.bnbchain.org:8545";
+export const GAS = { gasPrice: parseUnits("1", "gwei") };
+
+export const provider = new JsonRpcProvider(RPC, 97);
+export const lender = new Wallet(process.env.DEPLOYER_PRIVATE_KEY, provider);
+export const borrower = new Wallet(process.env.BORROWER_PRIVATE_KEY, provider);
+export const auditor = new Wallet(process.env.AUDITOR_PRIVATE_KEY, provider);
+
+export const STATUS = ["None", "Open", "Active", "MarginCall", "Liquidatable", "Liquidated", "Closed"];
+export const CHECK = { Call: 1, Liquidation: 2, Close: 3 };
+
+export const escrowAbi = [
+  "function open((address borrower,address auditor,uint64 auditorUntil,address collateralToken,address debtToken,address priceFeed,uint32 cureWindow,uint16 penaltyBps),bytes32,bytes32,bytes32,bytes32,bytes) returns (uint256)",
+  "function accept(uint256)",
+  "function postCollateral(uint256,bytes32,bytes)",
+  "function draw(uint256)",
+  "function repay(uint256,bytes32,bytes)",
+  "function requestCheck(uint256,uint8)",
+  "function settle(uint256,bool,bytes)",
+  "function liquidate(uint256)",
+  "function cureDeadlineOf(uint256) view returns (uint64)",
+  "function agreementCount() view returns (uint256)",
+  "function statusOf(uint256) view returns (uint8)",
+  "function pendingResult(uint256) view returns (bytes32)",
+  "function collateralOf(uint256) view returns (bytes32)",
+  "function debtOf(uint256) view returns (bytes32)",
+];
+export const ctokenAbi = [
+  "function setOperator(address,uint48)",
+  "function wrap(address,uint256) returns (bytes32)",
+  "function confidentialBalanceOf(address) view returns (bytes32)",
+];
+export const erc20Abi = ["function approve(address,uint256) returns (bool)", "function mint(address,uint256)", "function deposit() payable"];
+export const feedAbi = ["function latestRoundData() view returns (uint80,int256,uint256,uint256,uint80)"];
+
+export const escrowAddr = deployments.CalpixEscrow;
+export const cwbnbAddr = deployments.ConfidentialWBNB;
+export const cusdcAddr = deployments.cUSDCMock;
+export const escrow = (w) => new Contract(escrowAddr, escrowAbi, w);
+export const ctoken = (addr, w) => new Contract(addr, ctokenAbi, w);
+export const erc20 = (addr, w) => new Contract(addr, erc20Abi, w);
+
+export const fhe = await createInstance({
+  chainId: 97,
+  gatewayChainId: 10901,
+  network: RPC,
+  relayerUrl: "https://relayer.testnet.zama.org",
+  aclContractAddress: "0x9Adac873Ae2f737AF011f0778305Cff0B220ac36",
+  kmsContractAddress: "0x1F7CAD0c05fDED5F988683AdfDB4F242b310cdcB",
+  inputVerifierContractAddress: "0xDd378841F0125656b97818d9d371e1027Df4c424",
+  verifyingContractAddressDecryption: "0x5D8BD78e2ea6bbE41f26dFe9fdaEAa349e077478",
+  verifyingContractAddressInputVerification: "0x483b9dE06E4E4C7D35CCf5837A1668487406D955",
+});
+
+export const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+
+export async function send(label, txPromise) {
+  const tx = await txPromise;
+  const r = await tx.wait();
+  if (r.status !== 1) throw new Error(`${label} failed ${tx.hash}`);
+  log(label.padEnd(26), tx.hash, `gas ${r.gasUsed}`);
+  return r;
+}
+
+export async function encrypt(user, values) {
+  const input = fhe.createEncryptedInput(escrowAddr, user.address);
+  for (const v of values) input.add64(v);
+  const { handles, inputProof } = await input.encrypt();
+  return { handles: handles.map((h) => hexlify(h)), proof: hexlify(inputProof) };
+}
+
+export async function userDecrypt(user, items) {
+  const kp = fhe.generateKeypair();
+  const start = Math.floor(Date.now() / 1000);
+  const contracts = [...new Set(items.map((i) => i.contractAddress))];
+  const eip = fhe.createEIP712(kp.publicKey, contracts, start, 1);
+  const sig = await user.signTypedData(
+    eip.domain,
+    { UserDecryptRequestVerification: eip.types.UserDecryptRequestVerification },
+    eip.message,
+  );
+  const res = await fhe.userDecrypt(items, kp.privateKey, kp.publicKey, sig.replace("0x", ""), contracts, user.address, start, 1);
+  return items.map((i) => BigInt(res[i.handle]));
+}
+
+export async function settlePending(caller, id) {
+  const handle = await escrow(caller).pendingResult(id);
+  const t0 = Date.now();
+  const res = await fhe.publicDecrypt([handle]);
+  const result = Boolean(res.clearValues[handle]);
+  log(`public bit = ${result} (${Date.now() - t0} ms via relayer)`);
+  await send("settle", escrow(caller).settle(id, result, res.decryptionProof, GAS));
+  return result;
+}
+
+export async function checkAndSettle(caller, id, kind) {
+  await send(`requestCheck(${Object.keys(CHECK).find((k) => CHECK[k] === kind)})`, escrow(caller).requestCheck(id, kind, GAS));
+  return settlePending(caller, id);
+}
+
+export async function status(id) {
+  return STATUS[Number(await escrow(lender).statusOf(id))];
+}
+
