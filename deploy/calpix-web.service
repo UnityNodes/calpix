@@ -1,0 +1,15 @@
+[Unit]
+Description=calpix-web production server
+After=network.target
+
+[Service]
+Type=simple
+User=claude
+WorkingDirectory=/root/calpix/web
+ExecStart=/home/claude/.nvm/versions/node/v22.23.2/bin/node /root/calpix/web/node_modules/.bin/next start -p 3140 -H 127.0.0.1
+Restart=on-failure
+RestartSec=5
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target
