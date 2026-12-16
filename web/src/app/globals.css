@@ -127,3 +127,105 @@ body {
     animation: none;
   }
 }
+
+.lens-grid {
+  background-image:
+    linear-gradient(to right, rgb(46 48 62 / 0.6) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(46 48 62 / 0.6) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 70% 60% at 70% 40%, #000 20%, transparent 75%);
+}
+
+.lens-plain {
+  --r: 96px;
+  mask-image: radial-gradient(circle var(--r) at var(--lx) var(--ly), #000 calc(var(--r) - 1px), transparent var(--r));
+  -webkit-mask-image: radial-gradient(circle var(--r) at var(--lx) var(--ly), #000 calc(var(--r) - 1px), transparent var(--r));
+}
+
+.lens-ring {
+  left: var(--lx);
+  top: var(--ly);
+  width: 192px;
+  height: 192px;
+  translate: -50% -50%;
+  border-radius: 9999px;
+  border: 1px solid var(--color-peach);
+  box-shadow: 0 0 0 6px rgb(250 183 149 / 0.08);
+}
+
+.lens-ring::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  translate: -50% -50%;
+  background: var(--color-peach);
+}
+
+.lens-range {
+  appearance: none;
+  background: transparent;
+  cursor: ew-resize;
+}
+
+.lens-range::-webkit-slider-runnable-track {
+  height: 100%;
+}
+
+.lens-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 40px;
+  background: var(--color-peach);
+  border: 0;
+}
+
+.lens-range::-moz-range-thumb {
+  width: 14px;
+  height: 40px;
+  background: var(--color-peach);
+  border: 0;
+  border-radius: 0;
+}
+
+.lens-range:focus-visible {
+  outline: 2px solid var(--color-peach);
+  outline-offset: 4px;
+}
+
+@keyframes lens-flip {
+  from {
+    opacity: 0;
+    transform: translateY(0.45em) rotateX(70deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.lens-flip {
+  animation: lens-flip 420ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.lens-reveal {
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 520ms cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+.group:hover .lens-reveal,
+.group:focus-within .lens-reveal,
+.group[data-open="true"] .lens-reveal {
+  clip-path: inset(0 0 0 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lens-flip {
+    animation: none;
+  }
+  .lens-reveal {
+    transition: none;
+  }
+}

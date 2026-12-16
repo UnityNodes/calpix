@@ -21,11 +21,23 @@ function Frame({ size = 48, children, ...rest }: GlyphProps) {
   );
 }
 
-export function Mark(props: GlyphProps) {
+const MARK_FINE = "M22 11L26 11L26 36L22 36ZM17 36L31 36L31 40L17 40ZM11 40L37 40L37 44L11 44ZM6.7 13.5L9.7 13.5L9.7 22L6.7 22ZM2.2 22L14.2 22L14.2 34L2.2 34ZM38.3 8.5L41.3 8.5L41.3 18L38.3 18ZM32.3 18h15a7.5 7.5 0 0 1 -15 0Z";
+const MARK_BOLD = "M21.5 11L26.5 11L26.5 36L21.5 36ZM17 36L31 36L31 40L17 40ZM11 40L37 40L37 44L11 44ZM6.2 13.5L10.2 13.5L10.2 22L6.2 22ZM1.7 22L14.7 22L14.7 35L1.7 35ZM37.8 8.5L41.8 8.5L41.8 18L37.8 18ZM31.8 18h16a8 8 0 0 1 -16 0Z";
+
+export function Mark({ size = 48, ...rest }: GlyphProps) {
+  const small = size < 28;
   return (
-    <Frame {...props}>
-      <path d="M6 42V6h36v30H14V14h20v14H22v-6h6" />
-    </Frame>
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="currentColor" aria-hidden="true" {...rest}>
+      {small ? (
+        <rect x="6" y="8.5" width="36" height="5" transform="rotate(-9 24 11)" />
+      ) : (
+        <>
+          <rect x="6" y="9" width="36" height="4" transform="rotate(-9 24 11)" />
+          <circle cx="24" cy="11" r="4" />
+        </>
+      )}
+      <path d={small ? MARK_BOLD : MARK_FINE} />
+    </svg>
   );
 }
 
