@@ -1,121 +1,73 @@
 "use client";
 
-import { toHex, type WalletClient } from "viem";
-import { ADDR, RELAYER_CONFIG } from "./config";
-
-type EncryptedInput = { add64: (v: bigint) => EncryptedInput; encrypt: () => Promise<{ handles: Uint8Array[]; inputProof: Uint8Array }> };
-
-type Instance = {
-  createEncryptedInput: (contract: string, user: string) => EncryptedInput;
-  generateKeypair: () => { publicKey: string; privateKey: string };
-  createEIP712: (
-    publicKey: string,
-    contracts: string[],
-    start: number,
-    days: number,
-  ) => {
-    domain: Record<string, unknown>;
-    types: Record<string, Array<{ name: string; type: string }>>;
-    message: Record<string, unknown>;
-  };
-  userDecrypt: (
-    pairs: Array<{ handle: string; contractAddress: string }>,
-    privateKey: string,
-    publicKey: string,
-    signature: string,
-    contracts: string[],
-    user: string,
-    start: number,
-    days: number,
-  ) => Promise<Record<string, bigint | boolean | string>>;
-  publicDecrypt: (handles: string[]) => Promise<{ clearValues: Record<string, bigint | boolean | string>; decryptionProof: `0x${string}` }>;
-};
-
-type RelayerGlobal = {
-  initSDK: (params?: { tfheParams?: string; kmsParams?: string }) => Promise<unknown>;
-  createInstance: (config: unknown) => Promise<Instance>;
-};
+import { ZamaSDK } from "@zama-fhe/sdk";
+import { bscTestnet as bscFhe, type FheChain } from "@zama-fhe/sdk/chains";
+import { createConfig } from "@zama-fhe/sdk/viem";
+import { web } from "@zama-fhe/sdk/web";
+import { createWalletClient, custom, type EIP1193Provider, type WalletClient } from "viem";
+import { bscTestnet } from "viem/chains";
+import { publicClient } from "./chain";
+import { ADDR, RPC_URL } from "./config";
 
 declare global {
   interface Window {
-    relayerSDK?: RelayerGlobal;
+    ethereum?: EIP1193Provider;
   }
 }
 
-let instancePromise: Promise<Instance> | null = null;
+const chain = { ...bscFhe, network: RPC_URL } as const satisfies FheChain;
+const sdks = new Map<string, ZamaSDK>();
 
-function loadScript(src: string) {
-  return new Promise<void>((resolve, reject) => {
-    if (window.relayerSDK) return resolve();
-    const script = document.createElement("script");
-    script.src = src;
-    script.async = true;
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error("Could not load the Zama relayer SDK"));
-    document.head.appendChild(script);
-  });
+function sdkFor(walletClient: WalletClient) {
+  const key = walletClient.account?.address.toLowerCase() ?? "";
+  const known = sdks.get(key);
+  if (known) return known;
+  const sdk = new ZamaSDK(
+    createConfig({
+      chains: [chain],
+      publicClient: publicClient as never,
+      walletClient,
+      relayers: { [chain.id]: web() },
+      telemetry: "off",
+    }),
+  );
+  sdks.set(key, sdk);
+  return sdk;
 }
 
-export function relayer() {
-  if (!instancePromise) {
-    instancePromise = (async () => {
-      await loadScript("/relayer/relayer-sdk-umd.js");
-      const sdk = window.relayerSDK;
-      if (!sdk) throw new Error("Zama relayer SDK did not initialise");
-      await sdk.initSDK({ tfheParams: "/relayer/tfhe_bg.wasm", kmsParams: "/relayer/kms_lib_bg.wasm" });
-      return sdk.createInstance(RELAYER_CONFIG);
-    })();
-    instancePromise.catch(() => {
-      instancePromise = null;
-    });
-  }
-  return instancePromise;
+function injected(user: `0x${string}`) {
+  if (!window.ethereum) throw new Error("No browser wallet found");
+  return createWalletClient({ account: user, chain: bscTestnet, transport: custom(window.ethereum) });
 }
 
 export async function encrypt64(user: `0x${string}`, values: bigint[]) {
-  const instance = await relayer();
-  const input = instance.createEncryptedInput(ADDR.escrow, user);
-  for (const v of values) input.add64(v);
-  const { handles, inputProof } = await input.encrypt();
-  return { handles: handles.map((h) => toHex(h)), proof: toHex(inputProof) };
+  const sdk = sdkFor(injected(user));
+  const { encryptedValues, inputProof } = await sdk.encrypt({
+    values: values.map((value) => ({ type: "euint64", value })),
+    contractAddress: ADDR.escrow,
+    userAddress: user,
+  });
+  return { handles: [...encryptedValues] as `0x${string}`[], proof: inputProof as `0x${string}` };
 }
 
 export type Sealed = { handle: `0x${string}`; contract: `0x${string}` };
 
 export async function unseal(wallet: WalletClient, items: Sealed[]) {
-  const account = wallet.account;
-  if (!account) throw new Error("Connect a wallet first");
-  const live = items.filter((i) => BigInt(i.handle) !== 0n);
-  const instance = await relayer();
-  const keypair = instance.generateKeypair();
-  const start = Math.floor(Date.now() / 1000);
-  const days = 1;
-  const contracts = [...new Set(live.map((i) => i.contract))];
-  const typed = instance.createEIP712(keypair.publicKey, contracts, start, days);
-  const signature = await wallet.signTypedData({
-    account,
-    domain: typed.domain as never,
-    types: { UserDecryptRequestVerification: typed.types.UserDecryptRequestVerification },
-    primaryType: "UserDecryptRequestVerification",
-    message: typed.message as never,
-  });
-  const result = live.length
-    ? await instance.userDecrypt(
-        live.map((i) => ({ handle: i.handle, contractAddress: i.contract })),
-        keypair.privateKey,
-        keypair.publicKey,
-        signature.replace("0x", ""),
-        contracts,
-        account.address,
-        start,
-        days,
-      )
-    : {};
-  return Object.fromEntries(items.map((i) => [i.handle, BigInt(i.handle) === 0n ? 0n : BigInt(result[i.handle] as bigint)]));
+  if (!wallet.account) throw new Error("Connect a wallet first");
+  const out = await sdkFor(wallet).decryption.decryptValues(
+    items.map((i) => ({ encryptedValue: i.handle, contractAddress: i.contract })),
+  );
+  return Object.fromEntries(items.map((i) => [i.handle, BigInt(out[i.handle] as bigint | boolean)]));
 }
 
 export async function revealBit(handle: `0x${string}`) {
-  const instance = await relayer();
-  const res = await instance.publicDecrypt([handle]);
-  return { result: Boolean(res.clearValues[handle]), proof: res.decryptionProof };
+  const sdk = [...sdks.values()][0] ?? sdkFor(injected(await firstAccount()));
+  const res = await sdk.decryption.decryptPublicValues([handle]);
+  return { result: Boolean(res.clearValues[handle]), proof: res.decryptionProof as `0x${string}` };
+}
+
+async function firstAccount() {
+  const [account] = (await window.ethereum?.request({ method: "eth_accounts" })) ?? [];
+  if (!account) throw new Error("Connect a wallet first");
+  return account as `0x${string}`;
 }

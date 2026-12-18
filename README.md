@@ -131,7 +131,7 @@ Web app:
 cd web && npm ci && npm run dev
 ```
 
-The app is Next.js with wagmi and viem; encryption and decryption run in the browser through Zama's relayer SDK. An agreement page is readable without a wallet; connect the lender's, borrower's or auditor's wallet to unseal the book and act.
+The app is Next.js with wagmi and viem; encryption, private reads and public reveals run in the browser through Zama's `@zama-fhe/sdk` (3.9, its `bscTestnet` preset). The ops scripts in `ops/` still use `@zama-fhe/relayer-sdk/node`. An agreement page is readable without a wallet; connect the lender's, borrower's or auditor's wallet to unseal the book and act.
 
 ## Path to mainnet
 
