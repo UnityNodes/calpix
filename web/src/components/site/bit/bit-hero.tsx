@@ -9,7 +9,7 @@ import { createDither, type Frame } from "./dither";
 
 const BITS: Array<0 | 1> = [0, 0, 0, 1, 0, 1];
 const PRICES = [600, 600, 600, 500, 500, 470];
-const LABEL = ["no check yet", "no check yet", "covered", "below the call line", "covered again", "liquidated"];
+const LABEL = ["no check yet", "no check yet", "checked, result kept private", "below the call line", "covered again", "liquidated"];
 
 export function BitHero() {
   const canvas = useRef<HTMLCanvasElement>(null);

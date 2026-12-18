@@ -8,6 +8,7 @@ import {CalpixEscrow} from "../src/CalpixEscrow.sol";
 import {ConfidentialToken} from "../src/mocks/ConfidentialToken.sol";
 import {MockPriceFeed} from "./mocks/MockPriceFeed.sol";
 import {IACL} from "@fhevm/forge/interfaces/IACL.sol";
+import {Vm} from "forge-std/Vm.sol";
 
 contract CalpixEscrowTest is TestFhevm {
     uint64 constant BNB = 1e6;
@@ -114,9 +115,24 @@ contract CalpixEscrowTest is TestFhevm {
     }
 
     function _check(uint256 id, CalpixEscrow.Check kind) internal {
+        _requestAndPublish(id, kind);
+        _settle(id);
+    }
+
+    function _requestAndPublish(uint256 id, CalpixEscrow.Check kind) internal {
         vm.prank(lender.addr);
         escrow.requestCheck(id, kind);
-        _settle(id);
+        vm.prank(lender.addr);
+        escrow.publish(id);
+    }
+
+    function _publicBit(uint256 id) internal view returns (bool) {
+        return IACL(getCoprocessorConfig(address(escrow)).ACLAddress)
+            .isAllowedForDecryption(ebool.unwrap(escrow.pendingResult(id)));
+    }
+
+    function _privateBit(uint256 id, Account memory who) internal returns (bool) {
+        return decrypt(escrow.pendingResult(id), address(escrow), who.key);
     }
 
     function _collateral(uint256 id, Account memory who) internal returns (uint64) {
@@ -369,8 +385,7 @@ contract CalpixEscrowTest is TestFhevm {
     function test_settle_rejectsReplay() public {
         uint256 id = _active(30 * BNB);
         feed.set(500e8);
-        vm.prank(lender.addr);
-        escrow.requestCheck(id, CalpixEscrow.Check.Call);
+        _requestAndPublish(id, CalpixEscrow.Check.Call);
         (bool result, bytes memory proof) = decryptPublicWithSignatures(escrow.pendingResult(id));
         escrow.settle(id, result, proof);
         vm.expectRevert(CalpixEscrow.NoPendingCheck.selector);
@@ -380,8 +395,7 @@ contract CalpixEscrowTest is TestFhevm {
     function test_settle_rejectsForgedResult() public {
         uint256 id = _active(30 * BNB);
         feed.set(500e8);
-        vm.prank(lender.addr);
-        escrow.requestCheck(id, CalpixEscrow.Check.Call);
+        _requestAndPublish(id, CalpixEscrow.Check.Call);
         (bool result, bytes memory proof) = decryptPublicWithSignatures(escrow.pendingResult(id));
         vm.expectRevert();
         escrow.settle(id, !result, proof);
@@ -389,8 +403,7 @@ contract CalpixEscrowTest is TestFhevm {
 
     function test_settle_rejectsExpiredRequest() public {
         uint256 id = _active(30 * BNB);
-        vm.prank(lender.addr);
-        escrow.requestCheck(id, CalpixEscrow.Check.Call);
+        _requestAndPublish(id, CalpixEscrow.Check.Call);
         (bool result, bytes memory proof) = decryptPublicWithSignatures(escrow.pendingResult(id));
         vm.warp(block.timestamp + escrow.REQUEST_TTL() + 1);
         vm.expectRevert(CalpixEscrow.RequestExpired.selector);
@@ -399,8 +412,7 @@ contract CalpixEscrowTest is TestFhevm {
 
     function test_requestCheck_blockedWhileAnotherIsPending() public {
         uint256 id = _active(30 * BNB);
-        vm.prank(lender.addr);
-        escrow.requestCheck(id, CalpixEscrow.Check.Call);
+        _requestAndPublish(id, CalpixEscrow.Check.Call);
         vm.expectRevert(CalpixEscrow.CheckPending.selector);
         vm.prank(lender.addr);
         escrow.requestCheck(id, CalpixEscrow.Check.Liquidation);
@@ -516,7 +528,7 @@ contract CalpixEscrowTest is TestFhevm {
         vm.prank(lender.addr);
         escrow.requestCheck(id, CalpixEscrow.Check.Call);
         _post(id, 2 * BNB);
-        (CalpixEscrow.Check kind,) = escrow.pendingOf(id);
+        (CalpixEscrow.Check kind,,) = escrow.pendingOf(id);
         assertEq(uint8(kind), uint8(CalpixEscrow.Check.None));
         _check(id, CalpixEscrow.Check.Call);
         assertEq(uint8(escrow.statusOf(id)), uint8(CalpixEscrow.Status.Active));
@@ -549,5 +561,131 @@ contract CalpixEscrowTest is TestFhevm {
         vm.prank(lender.addr);
         vm.expectRevert(CalpixEscrow.InvalidPrice.selector);
         escrow.requestCheck(id, CalpixEscrow.Check.Call);
+    }
+
+    function test_sealedCheck_onlyPartiesCanReadTheBit() public {
+        uint256 id = _active(30 * BNB);
+        feed.set(500e8);
+        vm.prank(lender.addr);
+        escrow.requestCheck(id, CalpixEscrow.Check.Call);
+        assertFalse(_publicBit(id));
+        assertTrue(_privateBit(id, lender));
+        assertTrue(_privateBit(id, borrower));
+        assertTrue(_privateBit(id, auditor));
+        assertFalse(
+            IACL(getCoprocessorConfig(address(escrow)).ACLAddress)
+                .isAllowed(ebool.unwrap(escrow.pendingResult(id)), stranger.addr)
+        );
+        assertEq(uint8(escrow.statusOf(id)), uint8(CalpixEscrow.Status.Active));
+    }
+
+    function test_sealedCheck_cannotBeSettledUntilPublished() public {
+        uint256 id = _active(30 * BNB);
+        feed.set(500e8);
+        vm.prank(lender.addr);
+        escrow.requestCheck(id, CalpixEscrow.Check.Call);
+        vm.expectRevert(CalpixEscrow.NotPublished.selector);
+        escrow.settle(id, true, "");
+    }
+
+    function test_publish_onlyLenderOrBorrower() public {
+        uint256 id = _active(30 * BNB);
+        vm.prank(lender.addr);
+        escrow.requestCheck(id, CalpixEscrow.Check.Call);
+        vm.prank(stranger.addr);
+        vm.expectRevert(CalpixEscrow.NotParty.selector);
+        escrow.publish(id);
+        vm.prank(auditor.addr);
+        vm.expectRevert(CalpixEscrow.NotParty.selector);
+        escrow.publish(id);
+        vm.prank(borrower.addr);
+        escrow.publish(id);
+        assertTrue(_publicBit(id));
+        vm.prank(lender.addr);
+        vm.expectRevert(CalpixEscrow.AlreadyPublished.selector);
+        escrow.publish(id);
+    }
+
+    function test_publish_rejectsAStaleSealedResult() public {
+        uint256 id = _active(30 * BNB);
+        vm.prank(lender.addr);
+        escrow.requestCheck(id, CalpixEscrow.Check.Call);
+        vm.warp(block.timestamp + escrow.SEAL_TTL() + 1);
+        vm.prank(lender.addr);
+        vm.expectRevert(CalpixEscrow.RequestExpired.selector);
+        escrow.publish(id);
+    }
+
+    function test_sealedCheck_canBeReplacedByAFreshOne() public {
+        uint256 id = _active(30 * BNB);
+        vm.prank(lender.addr);
+        escrow.requestCheck(id, CalpixEscrow.Check.Call);
+        feed.set(500e8);
+        vm.prank(lender.addr);
+        escrow.requestCheck(id, CalpixEscrow.Check.Call);
+        vm.prank(lender.addr);
+        escrow.publish(id);
+        _settle(id);
+        assertEq(uint8(escrow.statusOf(id)), uint8(CalpixEscrow.Status.MarginCall));
+    }
+
+    function test_sealedCheck_publicTranscriptIsTheSameWhetherCoveredOrShort() public {
+        uint256 covered = _active(30 * BNB);
+        uint256 short = _active(30 * BNB);
+        feed.set(560e8);
+        bytes32[] memory a = _sealedTranscript(covered);
+        feed.set(500e8);
+        bytes32[] memory b = _sealedTranscript(short);
+        assertEq(a.length, b.length);
+        for (uint256 i = 0; i < a.length; i++) {
+            assertEq(a[i], b[i]);
+        }
+        assertEq(uint8(escrow.statusOf(covered)), uint8(escrow.statusOf(short)));
+    }
+
+    function _sealedTranscript(uint256 id) internal returns (bytes32[] memory shape) {
+        vm.recordLogs();
+        vm.prank(lender.addr);
+        escrow.requestCheck(id, CalpixEscrow.Check.Call);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        shape = new bytes32[](logs.length * 2);
+        for (uint256 i = 0; i < logs.length; i++) {
+            shape[2 * i] = logs[i].topics[0];
+            shape[2 * i + 1] = bytes32(logs[i].data.length);
+        }
+        assertFalse(_publicBit(id));
+    }
+
+    function test_probe_publishedBitsBracketTheCallPrice() public {
+        uint256 id = _active(30 * BNB);
+        (uint256 lo, uint256 hi) = _probe(id, true);
+        assertEq(lo, 500e8);
+        assertEq(hi, 510e8);
+    }
+
+    function test_probe_sealedBitsLeaveTheCallPriceUnknown() public {
+        uint256 id = _active(30 * BNB);
+        (uint256 lo, uint256 hi) = _probe(id, false);
+        assertEq(lo, 0);
+        assertEq(hi, type(uint256).max);
+        assertEq(uint8(escrow.statusOf(id)), uint8(CalpixEscrow.Status.Active));
+    }
+
+    function _probe(uint256 id, bool publishEach) internal returns (uint256 lo, uint256 hi) {
+        hi = type(uint256).max;
+        for (uint256 price = 700e8; price >= 400e8; price -= 10e8) {
+            feed.set(int256(price));
+            vm.prank(lender.addr);
+            escrow.requestCheck(id, CalpixEscrow.Check.Call);
+            if (publishEach) {
+                vm.prank(lender.addr);
+                escrow.publish(id);
+            }
+            if (!_publicBit(id)) continue;
+            bool short = decryptPublic(escrow.pendingResult(id));
+            if (short && price > lo) lo = price;
+            if (!short && price < hi) hi = price;
+            if (publishEach) vm.warp(block.timestamp + escrow.REQUEST_TTL() + 1);
+        }
     }
 }

@@ -35,7 +35,7 @@ export type Agreement = {
   accepted: boolean;
   cureDeadline: number;
   auditor: { account: Address; until: number; proposed: Address; proposedUntil: number };
-  pending: { kind: (typeof CHECK_NAME)[number]; requestedAt: number };
+  pending: { kind: (typeof CHECK_NAME)[number]; requestedAt: number; publishedAt: number };
 };
 
 const escrow = { address: ADDR.escrow, abi: escrowAbi } as const;
@@ -71,7 +71,7 @@ export async function readAgreement(id: bigint): Promise<Agreement> {
       proposed: auditor.proposed,
       proposedUntil: Number(auditor.proposedUntil),
     },
-    pending: { kind: CHECK_NAME[Number(pending[0])], requestedAt: Number(pending[1]) },
+    pending: { kind: CHECK_NAME[Number(pending[0])], requestedAt: Number(pending[1]), publishedAt: Number(pending[2]) },
   };
 }
 

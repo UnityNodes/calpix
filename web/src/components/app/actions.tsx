@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { useWalletClient } from "wagmi";
 import { parseUnits } from "viem";
 import type { Agreement } from "@/lib/chain";
 import { CHECK, publicClient } from "@/lib/chain";
 import { ADDR } from "@/lib/config";
 import { escrowAbi } from "@/lib/escrow-abi";
-import { encrypt64, revealBit } from "@/lib/fhe";
+import { encrypt64, revealBit, unseal } from "@/lib/fhe";
 import { useRunner } from "@/lib/hooks";
 import { Steps } from "./steps";
 
@@ -41,9 +42,23 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
   const [collateral, setCollateral] = useState("0.03");
   const [repay, setRepay] = useState("10");
   const [withdraw, setWithdraw] = useState("0.001");
+  const { data: wallet } = useWalletClient();
+  const [privateBit, setPrivateBit] = useState<{ at: number; short: boolean } | null>(null);
   const s = a.status;
   const pending = a.pending.kind !== "None";
-  const pendingLive = pending && a.pending.requestedAt + 3600 > now;
+  const sealed = pending && a.pending.publishedAt === 0;
+  const sealedLive = sealed && a.pending.requestedAt + 900 > now;
+  const published = pending && a.pending.publishedAt > 0;
+  const publishedLive = published && a.pending.publishedAt + 3600 > now;
+  const myBit = privateBit && privateBit.at === a.pending.requestedAt ? privateBit.short : null;
+  const actionable =
+    myBit === null
+      ? false
+      : a.pending.kind === "Liquidation"
+        ? myBit
+        : s === "Active"
+          ? myBit
+          : s === "MarginCall" && (!myBit || now >= a.cureDeadline);
 
   const settle = async () => {
     const handle = await publicClient.readContract({ ...escrow, functionName: "pendingResult", args: [a.id] });
@@ -51,9 +66,26 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
     await write(`Settle: result ${result ? "yes" : "no"}`, { ...escrow, functionName: "settle", args: [a.id, result, proof] });
   };
 
+  const readPrivately = async () => {
+    if (!wallet) throw new Error("Connect a wallet first");
+    const [handle, p] = await Promise.all([
+      publicClient.readContract({ ...escrow, functionName: "pendingResult", args: [a.id] }),
+      publicClient.readContract({ ...escrow, functionName: "pendingOf", args: [a.id] }),
+    ]);
+    const out = await step("Read the sealed answer in this browser", () => unseal(wallet, [{ handle, contract: ADDR.escrow }]));
+    setPrivateBit({ at: Number(p[1]), short: out[handle] !== 0n });
+  };
+
   const check = (kind: number, label: string) =>
     run(async () => {
       await write(label, { ...escrow, functionName: "requestCheck", args: [a.id, kind] });
+      if (kind === CHECK.Close) await settle();
+      else await readPrivately();
+    });
+
+  const publishAndSettle = () =>
+    run(async () => {
+      await write("Publish the one bit", { ...escrow, functionName: "publish", args: [a.id] });
       await settle();
     });
 
@@ -80,13 +112,49 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
   const blocks: React.ReactNode[] = [];
   const btn = "cx-btn h-10 px-3.5 text-[13px]";
 
-  if (pending) {
+  if (sealedLive) {
+    const line = a.pending.kind === "Liquidation" ? "liquidation line" : "call line";
+    blocks.push(
+      <div key="sealed" className="grid gap-2 border border-crease p-3">
+        <p className="text-sm text-paper/80">
+          A sealed {a.pending.kind.toLowerCase()} check is waiting. Only the parties can read its answer; the chain has learned nothing.
+        </p>
+        {myBit === null ? (
+          <button type="button" className={btn} disabled={busy} onClick={() => run(readPrivately)}>
+            Read the answer privately
+          </button>
+        ) : (
+          <>
+            <p className={`font-mono text-[13px] ${myBit ? "text-coral" : "text-tide"}`}>
+              {myBit ? `below the ${line}` : `covered at the ${line}`}
+            </p>
+            <p className="text-xs text-dim">
+              {actionable
+                ? "Publishing this one bit lets the contract change the status."
+                : "Nothing to act on. Leave it sealed; it expires on its own in 15 minutes."}
+            </p>
+            {(role === "Lender" || role === "Borrower") && (
+              <button
+                type="button"
+                className={`${btn} ${actionable ? "cx-btn-solid" : ""}`}
+                disabled={busy}
+                onClick={publishAndSettle}
+              >
+                {actionable ? "Publish and act" : "Publish anyway"}
+              </button>
+            )}
+          </>
+        )}
+      </div>,
+    );
+  }
+  if (published) {
     blocks.push(
       <div key="pending" className="grid gap-2">
         <p className="text-sm text-paper/80">
-          A {a.pending.kind.toLowerCase()} check is waiting. {pendingLive ? "Anyone can settle it." : "It expired; request a new one."}
+          A {a.pending.kind.toLowerCase()} result is public. {publishedLive ? "Anyone can settle it." : "It expired; request a new check."}
         </p>
-        {pendingLive && (
+        {publishedLive && (
           <button type="button" className={`${btn} cx-btn-solid`} disabled={busy} onClick={() => run(settle)}>
             Settle the check
           </button>
@@ -124,7 +192,7 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
       </div>,
     );
   }
-  if (role === "Borrower" && s === "Open" && a.accepted && !pending) {
+  if (role === "Borrower" && s === "Open" && a.accepted && !publishedLive) {
     blocks.push(
       <div key="draw" className="grid gap-1">
         <button type="button" className={`${btn} cx-btn-solid`} disabled={busy} onClick={() => plain("Draw the principal", "draw")}>
@@ -149,7 +217,7 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
       </div>,
     );
   }
-  if (role === "Borrower" && ["Open", "Active"].includes(s) && !pending) {
+  if (role === "Borrower" && ["Open", "Active"].includes(s) && !publishedLive) {
     blocks.push(
       <div key="withdraw" className="grid gap-2">
         <Amount label="Withdraw collateral" unit="cWBNB" value={withdraw} onChange={setWithdraw} />
@@ -164,14 +232,14 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
       </div>,
     );
   }
-  if (role === "Borrower" && ["Open", "Active", "MarginCall", "Liquidatable"].includes(s) && !pending) {
+  if (role === "Borrower" && ["Open", "Active", "MarginCall", "Liquidatable"].includes(s) && !publishedLive) {
     blocks.push(
       <button key="close" type="button" className={btn} disabled={busy} onClick={() => check(CHECK.Close, "Ask to close")}>
         Close and take collateral back
       </button>,
     );
   }
-  if (["Active", "MarginCall"].includes(s) && !pending) {
+  if (["Active", "MarginCall"].includes(s) && !publishedLive) {
     blocks.push(
       <div key="checks" className="grid gap-2 sm:grid-cols-2">
         <button type="button" className={`${btn} justify-center`} disabled={busy} onClick={() => check(CHECK.Call, "Check the call line")}>
@@ -188,7 +256,7 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
       </div>,
     );
   }
-  if (role === "Lender" && s === "Liquidatable" && !pending) {
+  if (role === "Lender" && s === "Liquidatable" && !publishedLive) {
     blocks.push(
       <button
         key="liq"

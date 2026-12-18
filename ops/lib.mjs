@@ -21,6 +21,7 @@ export const escrowAbi = [
   "function draw(uint256)",
   "function repay(uint256,bytes32,bytes)",
   "function requestCheck(uint256,uint8)",
+  "function publish(uint256)",
   "function settle(uint256,bool,bytes)",
   "function liquidate(uint256)",
   "function cureDeadlineOf(uint256) view returns (uint64)",
@@ -98,8 +99,34 @@ export async function settlePending(caller, id) {
   return result;
 }
 
+export async function readSealedBit(user, id) {
+  const handle = await escrow(user).pendingResult(id);
+  const t0 = Date.now();
+  const [v] = await userDecrypt(user, [{ handle, contractAddress: escrowAddr }]);
+  const bit = v !== 0n;
+  log(`sealed bit = ${bit}, read by ${user.address.slice(0, 8)} only (${Date.now() - t0} ms)`);
+  return bit;
+}
+
+function actionable(kind, st, short, cureDeadline) {
+  if (kind === CHECK.Liquidation) return short;
+  if (st === "Active") return short;
+  if (st === "MarginCall") return !short || BigInt(Math.floor(Date.now() / 1000)) >= cureDeadline;
+  return false;
+}
+
 export async function checkAndSettle(caller, id, kind) {
-  await send(`requestCheck(${Object.keys(CHECK).find((k) => CHECK[k] === kind)})`, escrow(caller).requestCheck(id, kind, GAS));
+  const name = Object.keys(CHECK).find((k) => CHECK[k] === kind);
+  await send(`requestCheck(${name})`, escrow(caller).requestCheck(id, kind, GAS));
+  if (kind === CHECK.Close) return settlePending(caller, id);
+  const short = await readSealedBit(caller, id);
+  const st = await status(id);
+  const deadline = await escrow(caller).cureDeadlineOf(id);
+  if (!actionable(kind, st, short, deadline)) {
+    log(`nothing to act on, the bit stays sealed and status stays ${st}`);
+    return short;
+  }
+  await send("publish", escrow(caller).publish(id, GAS));
   return settlePending(caller, id);
 }
 

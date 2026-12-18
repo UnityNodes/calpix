@@ -12,8 +12,8 @@ export type Leaf = {
 
 export const RUN = {
   agreement: 2,
-  date: "16 Dec 2026",
-  closedAgreement: 4,
+  date: "18 Dec 2026",
+  closedAgreement: 1,
 };
 
 export const LEAVES: Leaf[] = [
@@ -25,7 +25,7 @@ export const LEAVES: Leaf[] = [
     publicSees: "Who the parties are, which tokens, which price feed, a 120 s cure window, a 5% penalty.",
     partiesSee: "$10 principal. Open at 174%, call at 153%, liquidate at 143%.",
     tone: "peach",
-    txs: [{ label: "open", hash: "0x3fb9bf2212a6c28987f87a179970f70eea409338703a1c70a2bd3a81736df042" }],
+    txs: [{ label: "open", hash: "0x0d19d838fb59e0ac02dee1cb49a35e544bdcf53a4994a5a38b47e274592cc1dc" }],
   },
   {
     n: 2,
@@ -36,8 +36,8 @@ export const LEAVES: Leaf[] = [
     partiesSee: "0.03 cWBNB pledged.",
     tone: "peach",
     txs: [
-      { label: "accept", hash: "0x64c2a9d990029110f68e82101ce38a5d0f415e330fe13af2b000a7454df5ca30" },
-      { label: "post", hash: "0xf74e930d674c37dd47fe894ae1a985d1941ec14aa7e0d7c7ea6458434eed39e3" },
+      { label: "accept", hash: "0xc2b26f1d4e605ee501b62dc8167660187d56f2c77a3f6d48e320fbc6143fd1a2" },
+      { label: "post", hash: "0xa6f574ae14ec3870a56948f67339bc3ee18db9c31c84ee0cfb1aab793a75fd30" },
     ],
   },
   {
@@ -45,24 +45,28 @@ export const LEAVES: Leaf[] = [
     key: "draw",
     ratio: 180,
     title: "Draw",
-    body: "The escrow checks the opening ratio on encrypted numbers and pays the principal. If the collateral falls short it pays zero, and outsiders cannot tell which happened.",
-    publicSees: "A draw happened. Status Active.",
+    body: "The escrow checks the opening ratio on encrypted numbers and pays the principal. A routine check of the call line comes back covered, and that answer stays with the parties.",
+    publicSees: "A draw and a check happened. Not their results. Status Active.",
     partiesSee: "$10 cUSDC paid at BNB $600, ratio 180%.",
     tone: "tide",
-    txs: [{ label: "draw", hash: "0x612fcb3712833ab24d205408c8519364cd4b02c8fb7961e254034068d7c946a8" }],
+    txs: [
+      { label: "draw", hash: "0xf1d31801e86959b5d0609e723a66330ce045b5bbf60789c187b51153dc682c07" },
+      { label: "sealed check", hash: "0xb99c1fc7526da0d84a6517c7350a65243360497eb64fce3b060986f8e3f99e35" },
+    ],
   },
   {
     n: 4,
     key: "call",
     ratio: 150,
     title: "Call",
-    body: "BNB falls to $500. A party asks for a check. The chain decrypts a single yes or no: is the loan below the call line? Yes, so the cure window starts.",
+    body: "BNB falls to $500. The lender checks privately, sees the loan below the call line, and publishes that one answer so the contract can act. The cure window starts.",
     publicSees: "One bit: below the call line. Status MarginCall.",
     partiesSee: "Ratio 150%, deadline 120 s away.",
     tone: "coral",
     txs: [
-      { label: "check", hash: "0x83b70911b15e7fd92e77e196dbdb063ab2b24a9b1489f4b8fbc84d0ff19f8988" },
-      { label: "settle", hash: "0x9ada5ad6faf49a3d0bb3519217edcefee42401b27f9057e3a1a06cb093dcf1dd" },
+      { label: "check", hash: "0x7a4829296fda1f2b75e9114dc0f817576fd2d00640a4184e0ff2ee1cc0b5ac8c" },
+      { label: "publish", hash: "0xa386d012d2a3f6cbc1e1f511bf6fcd509d8ae0dca91cb65c1c1c73b79030b575" },
+      { label: "settle", hash: "0x952c6ab55a9cae359e881e876f0d15e7953654cac561f7eb1142fb2d73ee7764" },
     ],
   },
   {
@@ -70,13 +74,14 @@ export const LEAVES: Leaf[] = [
     key: "cure",
     ratio: 160,
     title: "Cure",
-    body: "The borrower tops up inside the window. The next check comes back no, and the agreement returns to Active without anyone learning the new ratio.",
+    body: "The borrower tops up inside the window, checks privately and publishes the covered answer. The agreement returns to Active without anyone learning the new ratio.",
     publicSees: "Collateral moved. One bit: covered. Status Active.",
     partiesSee: "+0.002 cWBNB, ratio 160%.",
     tone: "tide",
     txs: [
-      { label: "top up", hash: "0x0ef9adaea63d1bd4a02835474ddfbf35818b9d5fd5a9660a2cb2dca7977da665" },
-      { label: "settle", hash: "0x38de31630a1f7066870545a4614bd491fce455a765a414feebde424856c47058" },
+      { label: "top up", hash: "0x478830ab60cced796d3b9a1286e97ee3be704f531085938482df325bc6ddf4be" },
+      { label: "publish", hash: "0x9ae7266ced642063af81c5c57485cb0b2297fca804b80b6b1be849958c304af1" },
+      { label: "settle", hash: "0x0b558aac0cf01021b7d241c560dbee12138737b16bd4233b83bf5f842b268d4f" },
     ],
   },
   {
@@ -89,8 +94,8 @@ export const LEAVES: Leaf[] = [
     partiesSee: "Lender gets 0.02234 cWBNB, borrower gets 0.00966 back.",
     tone: "coral",
     txs: [
-      { label: "liquidate", hash: "0xc6478cd84499a694c790830f23bcb75af857e32f8f8b5c275563f2442380cff6" },
-      { label: "settle", hash: "0x340674f2610e0c062dd3c8061ab1b33e5437c5bcfe68e4e75d41db075289a21b" },
+      { label: "liquidate", hash: "0x916f363de204317b4cac0589bdc19e7d25246434af9e3f73d5e4eebafa7013c5" },
+      { label: "settle", hash: "0xf736a253960af9d3ad84452263e841669ece5b835f9c35c317ce2d7530163c22" },
     ],
   },
 ];
@@ -103,5 +108,6 @@ export const MATRIX: Array<{ field: string; access: [boolean, boolean, boolean, 
   { field: "Open, call and liquidation ratios", access: [true, true, true, false] },
   { field: "Seized and refunded amounts", access: [true, true, true, false] },
   { field: "Status and cure deadline", access: [true, true, true, true] },
-  { field: "Result of each check, one bit", access: [true, true, true, true] },
+  { field: "Result of a routine check", access: [true, true, true, false] },
+  { field: "The one bit a party publishes to move the status", access: [true, true, true, true] },
 ];

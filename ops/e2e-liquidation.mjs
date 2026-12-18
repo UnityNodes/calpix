@@ -67,6 +67,10 @@ async function main() {
   await send("draw", escrow(borrower).draw(id, GAS));
   await expectStatus(id, "Active");
 
+  log("ratio 180% at $600: a routine check stays between the parties");
+  await checkAndSettle(lender, id, CHECK.Call);
+  await expectStatus(id, "Active");
+
   await setPrice(500);
   log("ratio now 150% < call line 153%");
   await checkAndSettle(lender, id, CHECK.Call);

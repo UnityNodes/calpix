@@ -135,7 +135,7 @@ export function SiteSections() {
               "Liquidation only after the window, and only if the loan is still short at that moment.",
               "Seizure is the debt plus the penalty at the feed price, capped at the collateral. The rest goes back.",
               "Any balance change cancels a pending check, so a top-up cannot be outrun by a stale result.",
-              "Prices older than a day are refused. Each check expires after an hour.",
+              "A check is read by the parties first. Only an answer that moves the status is made public, and prices older than a day are refused.",
             ].map((line) => (
               <li key={line} className="flex gap-3">
                 <MinusIcon size={18} className="mt-1 shrink-0 text-peach" />
