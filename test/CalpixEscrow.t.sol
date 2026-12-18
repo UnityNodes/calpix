@@ -9,6 +9,7 @@ import {ConfidentialToken} from "../src/mocks/ConfidentialToken.sol";
 import {MockPriceFeed} from "./mocks/MockPriceFeed.sol";
 import {IACL} from "@fhevm/forge/interfaces/IACL.sol";
 import {Vm} from "forge-std/Vm.sol";
+import {console2} from "forge-std/console2.sol";
 
 contract CalpixEscrowTest is TestFhevm {
     uint64 constant BNB = 1e6;
@@ -687,5 +688,22 @@ contract CalpixEscrowTest is TestFhevm {
             if (!short && price < hi) hi = price;
             if (publishEach) vm.warp(block.timestamp + escrow.REQUEST_TTL() + 1);
         }
+    }
+
+    function test_hcu_perValueCosts() public {
+        uint256 id = _active(30 * BNB);
+        console2.log("HCU debt after draw", getHCU(escrow.debtOf(id)));
+        vm.prank(lender.addr);
+        escrow.requestCheck(id, CalpixEscrow.Check.Call);
+        uint256 checkHcu = getHCU(escrow.pendingResult(id));
+        console2.log("HCU call check bit", checkHcu);
+        _withdraw(id, 1 * BNB);
+        console2.log("HCU collateral after withdraw", getHCU(escrow.collateralOf(id)));
+        feed.set(470e8);
+        _check(id, CalpixEscrow.Check.Liquidation);
+        vm.prank(lender.addr);
+        escrow.liquidate(id);
+        console2.log("HCU liquidation bit", getHCU(escrow.pendingResult(id)));
+        assertGt(checkHcu, 0);
     }
 }

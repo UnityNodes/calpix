@@ -1,9 +1,5 @@
 # Security
 
-## Reporting a Vulnerability
+Calpix is a hackathon prototype on BSC testnet and has not been audited. Do not use it with real funds.
 
-If you find a security related bug in fhevm projects, we kindly ask you for responsible disclosure and for giving us
-appropriate time to react, analyze and develop a fix to mitigate the found security vulnerability.
-
-To report the vulnerability, please open a draft
-[GitHub security advisory report](https://github.com/zama-ai/fhevm-foundry-template/security/advisories/new)
+To report a vulnerability, open a private report at https://github.com/UnityNodes/calpix/security/advisories/new. The privacy model and the threats already considered are in [PRIVACY.md](./PRIVACY.md).
