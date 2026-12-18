@@ -38,6 +38,14 @@ export function SiteHeader() {
           >
             Who it is for
           </a>
+          <a
+            href="https://github.com/UnityNodes/calpix"
+            target="_blank"
+            rel="noreferrer"
+            className="hidden text-paper/70 hover:text-paper sm:inline"
+          >
+            Code
+          </a>
           <Link href="/app" className="cx-btn cx-btn-solid h-10">
             Open app
           </Link>
@@ -159,7 +167,16 @@ export function SiteSections() {
             >
               Zama Protocol
             </a>
-            . Testnet tokens only.
+            . Testnet tokens only. Code and privacy model on{" "}
+            <a
+              href="https://github.com/UnityNodes/calpix"
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-4 hover:text-paper"
+            >
+              GitHub
+            </a>
+            .
           </p>
           <a
             href={`${EXPLORER}/address/${ADDR.escrow}`}

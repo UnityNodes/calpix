@@ -11,6 +11,8 @@ import { explain } from "@/lib/tx";
 
 type Book = { principal: bigint; debt: bigint; collateral: bigint; initBps: bigint; callBps: bigint; liqBps: bigint };
 
+const ratioOf = (b: Pick<Book, "collateral" | "debt">, price: number) => (Number(b.collateral) * price) / Number(b.debt);
+
 export function SealedBook({ a, price, onRead }: { a: Agreement; price?: number; onRead?: (ratio: number | null, callBps: number) => void }) {
   const { data: wallet } = useWalletClient();
   const { address } = useAccount();
@@ -35,7 +37,7 @@ export function SealedBook({ a, price, onRead }: { a: Agreement; price?: number;
         liqBps: out[h.liqBps],
       };
       setBook(next);
-      if (onRead && price && next.debt > 0n) onRead((Number(next.collateral) * price) / Number(next.debt), Number(next.callBps));
+      if (onRead && price && next.debt > 0n) onRead(ratioOf(next, price), Number(next.callBps));
       setState("idle");
     } catch (e) {
       const text = explain(e);
@@ -44,7 +46,7 @@ export function SealedBook({ a, price, onRead }: { a: Agreement; price?: number;
     }
   };
 
-  const ratio = book && price && book.debt > 0n ? (Number(book.collateral) * price * 1e4) / (Number(book.debt) * 1e6) / 1e4 : null;
+  const ratio = book && price && book.debt > 0n ? ratioOf(book, price) : null;
   const rows: Array<[string, string | null]> = [
     ["Principal", book ? `${units(book.principal)} cUSDC` : null],
     ["Debt now", book ? `${units(book.debt)} cUSDC` : null],
