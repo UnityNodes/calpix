@@ -37,6 +37,12 @@ Desks that lend to each other against crypto collateral: market makers, funds, c
 
 Calpix keeps the second option's guarantees (the contract holds the collateral and enforces the rule) without its exposure. Only the parties, and an auditor the borrower accepts, can read the numbers.
 
+Who would buy it, by name of the kind of firm. None of these is a customer or a partner; they show the market exists and how it works today.
+
+- Custodians that run tri-party collateral, such as Ceffu. Its [Collateral Management](https://www.ceffu.com/blog/Introducing-Ceffu-Collateral-Management-Secure-Infrastructure-for-Institutional-Digital-Asset-Lending) product keeps a borrower's collateral in a segregated wallet for a bilateral loan and moves it on instructions under the loan terms. The rule is enforced by the custodian. Calpix is the same arrangement with the rule enforced by a contract and the numbers still private.
+- Credit desks that lend against crypto, such as Two Prime. One of its facilities to a listed borrower, as [reported from the borrower's filing](https://cryptoslate.com/?p=547629), opens at 174% collateral, calls at 153%, liquidates at 143% and gives 12 hours to add collateral. Those three lines are the defaults in the Calpix form, and they are exactly the numbers such a borrower does not want on a public chain.
+- Their borrowers: market makers and treasuries that pledge inventory and do not want size or distance to a call visible.
+
 ## Why this needs FHE
 
 Would the loan break if the data were public? Yes. A public call line and liquidation line tell every trader the price at which a known desk becomes a forced seller, and how much it will sell. That is why bilateral loans are not on public chains today.
