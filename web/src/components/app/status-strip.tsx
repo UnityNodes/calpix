@@ -26,7 +26,7 @@ export function StatusStrip({ status }: { status: Status }) {
   const end = status === "Liquidated" || status === "Closed" ? status : null;
   const at = PATH.indexOf(status);
   return (
-    <ol className="grid grid-cols-5 border border-crease bg-deep/90 font-mono text-[10px] tracking-[0.12em] uppercase sm:text-[11px]">
+    <ol className="grid grid-cols-5 border border-crease bg-deep/90 font-mono text-[10px] tracking-[0.04em] uppercase sm:text-[11px] sm:tracking-[0.12em]">
       {[...PATH, end ?? "Closed"].map((s, i) => {
         const current = s === status;
         const past = end
@@ -35,7 +35,7 @@ export function StatusStrip({ status }: { status: Status }) {
         return (
           <li
             key={s}
-            className={`border-r border-crease px-2 py-3 last:border-r-0 ${current ? `${statusTone(s)} font-semibold` : past ? "text-paper/60" : "text-dim/50"}`}
+            className={`min-w-0 border-r border-crease px-1.5 py-3 [overflow-wrap:anywhere] hyphens-auto last:border-r-0 sm:px-2 ${current ? `${statusTone(s)} font-semibold` : past ? "text-paper/60" : "text-dim/50"}`}
           >
             <span className={`mb-2 block size-2 ${current ? "bg-current" : past ? "bg-paper/40" : "border border-crease"}`} />
             {statusLabel(s)}
