@@ -1,5 +1,7 @@
 # Calpix
 
+[![ci](https://github.com/UnityNodes/calpix/actions/workflows/ci.yml/badge.svg)](https://github.com/UnityNodes/calpix/actions/workflows/ci.yml)
+
 Confidential collateral escrow for bilateral loans on BNB Chain, built on the Zama Protocol (FHE).
 
 A lender and a borrower open one agreement. Principal, collateral, debt and the three ratio lines are encrypted end to end. The contract enforces the opening ratio, opens a margin call with a cure window, and liquidates only what covers the debt plus the penalty, all on ciphertexts. The chain learns one bit, and only when the status has to move.
