@@ -4,7 +4,7 @@ import { Wallet, JsonRpcProvider, Contract, hexlify, parseUnits } from "ethers";
 
 export const deployments = JSON.parse(readFileSync(new URL("../deployments/bsc-testnet.json", import.meta.url)));
 export const RPC = process.env.BSC_SEND_RPC ?? "https://data-seed-prebsc-1-s1.bnbchain.org:8545";
-export const GAS = { gasPrice: parseUnits("1", "gwei") };
+export const GAS = { gasPrice: parseUnits("0.2", "gwei") };
 
 export const provider = new JsonRpcProvider(RPC, 97);
 export const lender = new Wallet(process.env.DEPLOYER_PRIVATE_KEY, provider);
@@ -15,8 +15,13 @@ export const STATUS = ["None", "Open", "Active", "MarginCall", "Liquidatable", "
 export const CHECK = { Call: 1, Liquidation: 2, Close: 3 };
 
 export const escrowAbi = [
-  "function open((address borrower,address auditor,uint64 auditorUntil,address collateralToken,address debtToken,address priceFeed,uint32 cureWindow,uint16 penaltyBps),bytes32,bytes32,bytes32,bytes32,bytes) returns (uint256)",
-  "function accept(uint256)",
+  "function open((address borrower,address auditor,uint64 auditorUntil,address collateralToken,address debtToken,address priceFeed,uint32 cureWindow,uint32 term,uint32 maxPriceAge,uint16 penaltyBps),bytes32,bytes32,bytes32,bytes32,bytes32,bytes) returns (uint256)",
+  "function accept(uint256,bytes32)",
+  "function termsHashOf(uint256) view returns (bytes32)",
+  "function settleClose(uint256,bool,bytes)",
+  "function closingOf(uint256) view returns (uint64,bytes32)",
+  "function feeOf(uint256) view returns (bytes32)",
+  "function dueAtOf(uint256) view returns (uint64)",
   "function postCollateral(uint256,bytes32,bytes)",
   "function draw(uint256)",
   "function repay(uint256,bytes32,bytes)",
@@ -99,6 +104,21 @@ export async function settlePending(caller, id) {
   return result;
 }
 
+export async function settleClose(caller, id) {
+  const [, handle] = await escrow(caller).closingOf(id);
+  const t0 = Date.now();
+  const res = await fhe.publicDecrypt([handle]);
+  const repaid = Boolean(res.clearValues[handle]);
+  log(`public bit = ${repaid} (${Date.now() - t0} ms via relayer)`);
+  await send("settleClose", escrow(caller).settleClose(id, repaid, res.decryptionProof, GAS));
+  return repaid;
+}
+
+export async function acceptTerms(id) {
+  const termsHash = await escrow(borrower).termsHashOf(id);
+  await send("accept (bound to terms hash)", escrow(borrower).accept(id, termsHash, GAS));
+}
+
 export async function readSealedBit(user, id) {
   const handle = await escrow(user).pendingResult(id);
   const t0 = Date.now();
@@ -111,6 +131,7 @@ export async function readSealedBit(user, id) {
 function actionable(kind, st, short, cureDeadline) {
   if (kind === CHECK.Liquidation) return short;
   if (st === "Active") return short;
+  if (st === "Liquidatable") return !short;
   if (st === "MarginCall") return !short || BigInt(Math.floor(Date.now() / 1000)) >= cureDeadline;
   return false;
 }
@@ -118,7 +139,7 @@ function actionable(kind, st, short, cureDeadline) {
 export async function checkAndSettle(caller, id, kind) {
   const name = Object.keys(CHECK).find((k) => CHECK[k] === kind);
   await send(`requestCheck(${name})`, escrow(caller).requestCheck(id, kind, GAS));
-  if (kind === CHECK.Close) return settlePending(caller, id);
+  if (kind === CHECK.Close) return settleClose(caller, id);
   const short = await readSealedBit(caller, id);
   const st = await status(id);
   const deadline = await escrow(caller).cureDeadlineOf(id);

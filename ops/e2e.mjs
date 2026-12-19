@@ -4,6 +4,7 @@ import {
   GAS,
   auditor,
   borrower,
+  acceptTerms,
   checkAndSettle,
   ctoken,
   cusdcAddr,
@@ -23,6 +24,7 @@ import {
 } from "./lib.mjs";
 
 const PRINCIPAL = 10_000_000n;
+const FEE = 100_000n;
 const COLLATERAL_WEI = parseEther("0.05");
 const COLLATERAL_UNITS = 50_000n;
 
@@ -59,7 +61,7 @@ async function main() {
   const before = await cwbnbOf(borrower);
   log(`borrower cWBNB before: ${before} units`);
 
-  const terms = await encrypt(lender, [PRINCIPAL, 17_400n, 15_300n, 14_300n]);
+  const terms = await encrypt(lender, [PRINCIPAL, FEE, 17_400n, 15_300n, 14_300n]);
   const params = {
     borrower: borrower.address,
     auditor: auditor.address,
@@ -68,13 +70,15 @@ async function main() {
     debtToken: cusdcAddr,
     priceFeed: deployments.priceFeedBNBUSD,
     cureWindow: 12 * 3600,
+    term: 30 * 86400,
+    maxPriceAge: 3600,
     penaltyBps: 500,
   };
   await send("open (encrypted terms)", escrow(lender).open(params, ...terms.handles, terms.proof, GAS));
   const id = await escrow(lender).agreementCount();
   log(`agreement #${id} status ${await status(id)}`);
 
-  await send("accept", escrow(borrower).accept(id, GAS));
+  await acceptTerms(id);
   const col = await encrypt(borrower, [COLLATERAL_UNITS]);
   await send("postCollateral (encrypted)", escrow(borrower).postCollateral(id, col.handles[0], col.proof, GAS));
   await send("draw", escrow(borrower).draw(id, GAS));
@@ -92,7 +96,7 @@ async function main() {
   await checkAndSettle(lender, id, CHECK.Call);
   log(`status after call check ${await status(id)}`);
 
-  const pay = await encrypt(borrower, [PRINCIPAL]);
+  const pay = await encrypt(borrower, [PRINCIPAL + FEE]);
   await send("repay (encrypted)", escrow(borrower).repay(id, pay.handles[0], pay.proof, GAS));
   await checkAndSettle(borrower, id, CHECK.Close);
   log(`status after close ${await status(id)}`);
@@ -100,7 +104,7 @@ async function main() {
   const after = await cwbnbOf(borrower);
   log(`borrower cWBNB after: ${after} units (before ${before})`);
 
-  const ok = collateral === COLLATERAL_UNITS && debt === PRINCIPAL && auditDebt === PRINCIPAL && after === before;
+  const ok = collateral === COLLATERAL_UNITS && debt === PRINCIPAL + FEE && auditDebt === PRINCIPAL + FEE && after === before;
   log(ok && (await status(id)) === "Closed" ? "E2E OK" : "E2E MISMATCH");
   if (!ok) process.exitCode = 1;
 }

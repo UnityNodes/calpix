@@ -439,12 +439,55 @@ contract CalpixEscrowTest is TestFhevm {
         escrow.settle(id, result, proof);
     }
 
-    function test_requestCheck_blockedWhileAnotherIsPending() public {
+    function test_requestCheck_otherPartyCannotReplaceAFreshCheck() public {
         uint256 id = _active(30 * BNB);
+        feed.set(500e8);
         _requestAndPublish(id, CalpixEscrow.Check.Call);
         vm.expectRevert(CalpixEscrow.CheckPending.selector);
+        vm.prank(borrower.addr);
+        escrow.requestCheck(id, CalpixEscrow.Check.Call);
+        _settle(id);
+        assertEq(uint8(escrow.statusOf(id)), uint8(CalpixEscrow.Status.MarginCall));
+    }
+
+    function test_requestCheck_parkedCheckHoldsTheSlotForFiveMinutesOnly() public {
+        uint256 id = _active(30 * BNB);
+        vm.prank(borrower.addr);
+        escrow.requestCheck(id, CalpixEscrow.Check.Call);
+        vm.prank(borrower.addr);
+        escrow.publish(id);
+        feed.set(500e8);
+        vm.expectRevert(CalpixEscrow.CheckPending.selector);
         vm.prank(lender.addr);
-        escrow.requestCheck(id, CalpixEscrow.Check.Liquidation);
+        escrow.requestCheck(id, CalpixEscrow.Check.Call);
+        vm.warp(block.timestamp + 5 minutes + 1);
+        feed.set(500e8);
+        _check(id, CalpixEscrow.Check.Call);
+        assertEq(uint8(escrow.statusOf(id)), uint8(CalpixEscrow.Status.MarginCall));
+    }
+
+    function test_liquidate_cannotBeBlockedByAParkedCheck() public {
+        uint256 id = _active(30 * BNB);
+        feed.set(470e8);
+        _check(id, CalpixEscrow.Check.Liquidation);
+        vm.prank(borrower.addr);
+        escrow.requestCheck(id, CalpixEscrow.Check.Call);
+        vm.prank(borrower.addr);
+        escrow.publish(id);
+        vm.prank(lender.addr);
+        escrow.liquidate(id);
+        _settle(id);
+        assertEq(uint8(escrow.statusOf(id)), uint8(CalpixEscrow.Status.Liquidated));
+    }
+
+    function test_draw_mustCoverPrincipalPlusFee() public {
+        fee = PRINCIPAL;
+        uint256 id = _open();
+        _post(id, 30 * BNB);
+        vm.prank(borrower.addr);
+        escrow.draw(id);
+        assertEq(_debt(id, borrower), 0);
+        assertEq(_balance(cUSD, borrower), 1_000 * USD);
     }
 
     function test_requestCheck_rejectsStalePrice() public {
@@ -486,8 +529,16 @@ contract CalpixEscrowTest is TestFhevm {
         vm.prank(lender.addr);
         escrow.proposeAuditor(id, stranger.addr, uint64(block.timestamp + 1 days));
         assertFalse(_canRead(escrow.collateralOf(id), stranger.addr));
+        uint64 until = uint64(block.timestamp + 1 days);
+        vm.prank(lender.addr);
+        escrow.proposeAuditor(id, auditor.addr, until + 1);
         vm.prank(borrower.addr);
-        escrow.acceptAuditor(id);
+        vm.expectRevert(CalpixEscrow.TermsChanged.selector);
+        escrow.acceptAuditor(id, stranger.addr, until);
+        vm.prank(lender.addr);
+        escrow.proposeAuditor(id, stranger.addr, until);
+        vm.prank(borrower.addr);
+        escrow.acceptAuditor(id, stranger.addr, until);
         assertEq(_collateral(id, stranger), 30 * BNB);
     }
 
@@ -814,6 +865,7 @@ contract CalpixEscrowTest is TestFhevm {
         vm.expectRevert(CalpixEscrow.NotParty.selector);
         escrow.requestCheck(id, CalpixEscrow.Check.Call);
         vm.prank(auditor.addr);
+        vm.expectRevert(CalpixEscrow.NotParty.selector);
         escrow.requestCheck(id, CalpixEscrow.Check.Call);
     }
 

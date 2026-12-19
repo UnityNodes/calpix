@@ -64,6 +64,7 @@ contract CalpixEscrow is ZamaMultiChainConfig {
 
     struct Pending {
         Check kind;
+        address requester;
         uint64 requestedAt;
         uint64 publishedAt;
         ebool result;
@@ -100,6 +101,8 @@ contract CalpixEscrow is ZamaMultiChainConfig {
     uint256 public constant MAX_PENALTY_BPS = 2_000;
     uint256 public constant REQUEST_TTL = 1 hours;
     uint256 public constant SEAL_TTL = 15 minutes;
+    uint256 public constant CHECK_HOLD = 5 minutes;
+    uint64 public constant MAX_PRINCIPAL = 1 << 62;
     uint256 public constant DEBT_PRICE_SCALE = 1e8;
     uint256 public constant MAX_PRICE_AGE = 1 days;
     uint8 public constant MAX_DECIMALS_GAP = 5;
@@ -183,7 +186,7 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         euint64 call_ = FHE.min(FHE.fromExternal(callBps, proof), init);
         euint64 liq = FHE.min(FHE.fromExternal(liqBps, proof), call_);
 
-        euint64 lent = FHE.fromExternal(principal, proof);
+        euint64 lent = FHE.min(FHE.fromExternal(principal, proof), MAX_PRINCIPAL);
         a.book.principal = _share(a, lent);
         a.book.fee = _share(a, FHE.min(FHE.fromExternal(fee, proof), lent));
         a.book.initBps = _share(a, init);
@@ -237,7 +240,8 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         _requireStatus(a, _bit(Status.Open));
         _beforeBookChange(id, a);
 
-        ebool covered = _covers(a, a.book.collateral, a.book.principal, a.book.initBps, _price(a));
+        euint64 owed = FHE.add(a.book.principal, a.book.fee);
+        ebool covered = _covers(a, a.book.collateral, owed, a.book.initBps, _price(a));
         euint64 amount = FHE.select(covered, a.book.principal, FHE.asEuint64(0));
 
         IERC7984 token = a.terms.debtToken;
@@ -284,8 +288,8 @@ contract CalpixEscrow is ZamaMultiChainConfig {
     function requestCheck(uint256 id, Check kind) external {
         Agreement storage a = _get(id);
         if (kind == Check.Close) return _requestClose(id, a);
-        _requireNoLivePending(a);
-        if (!_isParty(a, msg.sender)) revert NotParty();
+        if (msg.sender != a.terms.lender && msg.sender != a.terms.borrower) revert NotParty();
+        _requireSlotFree(a);
 
         ebool result;
         if (kind == Check.Call) {
@@ -316,7 +320,7 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         Agreement storage a = _get(id);
         if (msg.sender != a.terms.lender) revert NotLender();
         _requireStatus(a, _bit(Status.Liquidatable));
-        _requireNoLivePending(a);
+        _requireNoLiveSeize(a);
 
         uint256 price = _price(a);
         ebool stillShort = _shortAtCall(a);
@@ -386,9 +390,10 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         emit AuditorProposed(id, auditor, until);
     }
 
-    function acceptAuditor(uint256 id) external {
+    function acceptAuditor(uint256 id, address expected, uint64 expectedUntil) external {
         Agreement storage a = _borrowerOnly(id);
         if (a.auditor.proposed == address(0)) revert InvalidParty();
+        if (a.auditor.proposed != expected || a.auditor.proposedUntil != expectedUntil) revert TermsChanged();
         _applyProposedAuditor(id, a);
     }
 
@@ -590,6 +595,7 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         Auditor storage au = a.auditor;
         if (au.account != address(0) && block.timestamp <= au.until) FHE.allow(result, au.account);
         a.pending.kind = kind;
+        a.pending.requester = msg.sender;
         a.pending.requestedAt = uint64(block.timestamp);
         a.pending.result = result;
         if (publicNow) {
@@ -623,12 +629,6 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         return value;
     }
 
-    function _isParty(Agreement storage a, address who) private view returns (bool) {
-        if (who == a.terms.lender || who == a.terms.borrower) return true;
-        Auditor storage au = a.auditor;
-        return who == au.account && block.timestamp <= au.until;
-    }
-
     function _get(uint256 id) private view returns (Agreement storage a) {
         a = _agreements[id];
         if (a.status == Status.None) revert UnknownAgreement();
@@ -652,10 +652,18 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         if (allowed & _bit(a.status) == 0) revert WrongStatus();
     }
 
-    function _requireNoLivePending(Agreement storage a) private view {
+    function _requireNoLiveSeize(Agreement storage a) private view {
         Pending storage p = a.pending;
-        if (p.kind != Check.None && p.publishedAt != 0 && block.timestamp <= p.publishedAt + REQUEST_TTL) {
-            revert CheckPending();
-        }
+        if (p.kind == Check.Seize && block.timestamp <= p.publishedAt + REQUEST_TTL) revert CheckPending();
+    }
+
+    function _requireSlotFree(Agreement storage a) private view {
+        _requireNoLiveSeize(a);
+        Pending storage p = a.pending;
+        if (p.kind == Check.None || p.kind == Check.Seize || p.requester == msg.sender) return;
+        bool live = p.publishedAt == 0
+            ? block.timestamp <= p.requestedAt + SEAL_TTL
+            : block.timestamp <= p.publishedAt + REQUEST_TTL;
+        if (live && block.timestamp <= p.requestedAt + CHECK_HOLD) revert CheckPending();
     }
 }
