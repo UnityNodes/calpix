@@ -298,7 +298,7 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
       </div>,
     );
   }
-  if (role === "Lender" && s === "Liquidatable" && !publishedLive) {
+  if (role === "Lender" && s === "Liquidatable" && !(publishedLive && a.pending.kind === "Seize")) {
     blocks.push(
       <button
         key="liq"

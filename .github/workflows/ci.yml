@@ -21,6 +21,25 @@ jobs:
       - run: forge build --sizes --skip test --skip script
       - run: forge test -vv
 
+  slither:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.7.1
+      - run: npm ci
+      - run: forge soldeer install
+      - run: pip install slither-analyzer
+      - run: slither src/CalpixEscrow.sol --foundry-compile-all --filter-paths "dependencies|node_modules|test|script" --exclude-informational --exclude-optimization --fail-high
+
   web:
     runs-on: ubuntu-latest
     defaults:
