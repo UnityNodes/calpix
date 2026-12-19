@@ -16,3 +16,4 @@ broadcast/*/97/dry-run/
 web/.next/
 web/node_modules/
 web/tsconfig.tsbuildinfo
+JUDGING.md
