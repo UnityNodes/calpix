@@ -3,10 +3,12 @@ pragma solidity ^0.8.27;
 
 import {TestFhevm} from "@fhevm/forge/TestFhevm.sol";
 import {EncryptedInput} from "@fhevm/forge/LibEncryptedInput.sol";
+import {TypedValue} from "@fhevm/forge/TypedValue.sol";
 import {ebool, euint64, externalEuint64} from "encrypted-types/EncryptedTypes.sol";
 import {CalpixEscrow} from "../src/CalpixEscrow.sol";
 import {ConfidentialToken} from "../src/mocks/ConfidentialToken.sol";
 import {MockPriceFeed} from "./mocks/MockPriceFeed.sol";
+import {TokenWithDecimals} from "./mocks/TokenWithDecimals.sol";
 import {IACL} from "@fhevm/forge/interfaces/IACL.sol";
 import {Vm} from "forge-std/Vm.sol";
 import {console2} from "forge-std/console2.sol";
@@ -20,6 +22,8 @@ contract CalpixEscrowTest is TestFhevm {
     uint64 constant LIQ_BPS = 14_300;
     uint32 constant CURE = 12 hours;
     uint16 constant PENALTY_BPS = 500;
+    uint32 constant TERM = 30 days;
+    uint64 fee;
 
     CalpixEscrow escrow;
     ConfidentialToken cBNB;
@@ -37,7 +41,7 @@ contract CalpixEscrowTest is TestFhevm {
         auditor = makeAccount("auditor");
         stranger = makeAccount("stranger");
 
-        escrow = new CalpixEscrow(1 days);
+        escrow = new CalpixEscrow();
         cBNB = new ConfidentialToken("Confidential BNB", "cBNB");
         cUSD = new ConfidentialToken("Confidential USD", "cUSD");
         feed = new MockPriceFeed(8, 600e8);
@@ -55,9 +59,7 @@ contract CalpixEscrowTest is TestFhevm {
     }
 
     function _open(uint64 initBps, uint64 callBps, uint64 liqBps) internal returns (uint256 id) {
-        EncryptedInput memory e = encryptValues(
-            tvUint64(PRINCIPAL), tvUint64(initBps), tvUint64(callBps), tvUint64(liqBps), address(escrow), lender.addr
-        );
+        EncryptedInput memory e = _enc(initBps, callBps, liqBps);
         CalpixEscrow.OpenParams memory p = CalpixEscrow.OpenParams({
             borrower: borrower.addr,
             auditor: auditor.addr,
@@ -66,6 +68,8 @@ contract CalpixEscrowTest is TestFhevm {
             debtToken: address(cUSD),
             priceFeed: address(feed),
             cureWindow: CURE,
+            term: TERM,
+            maxPriceAge: 1 days,
             penaltyBps: PENALTY_BPS
         });
         vm.prank(lender.addr);
@@ -75,10 +79,33 @@ contract CalpixEscrowTest is TestFhevm {
             e.externalEuint64At(1),
             e.externalEuint64At(2),
             e.externalEuint64At(3),
+            e.externalEuint64At(4),
             e.inputProof()
         );
+        bytes32 termsHash = escrow.termsHashOf(id);
         vm.prank(borrower.addr);
-        escrow.accept(id);
+        escrow.accept(id, termsHash);
+    }
+
+    function _enc(uint64 initBps, uint64 callBps, uint64 liqBps) internal returns (EncryptedInput memory) {
+        TypedValue[] memory v = new TypedValue[](5);
+        v[0] = tvUint64(PRINCIPAL);
+        v[1] = tvUint64(fee);
+        v[2] = tvUint64(initBps);
+        v[3] = tvUint64(callBps);
+        v[4] = tvUint64(liqBps);
+        return encryptValues(v, address(escrow), lender.addr);
+    }
+
+    function _settleClose(uint256 id) internal {
+        (, ebool handle) = escrow.closingOf(id);
+        (bool result, bytes memory proof) = decryptPublicWithSignatures(handle);
+        escrow.settleClose(id, result, proof);
+    }
+
+    function _auditor(uint256 id) internal view returns (address, uint64, address, uint64) {
+        CalpixEscrow.Auditor memory au = escrow.auditorOf(id);
+        return (au.account, au.until, au.proposed, au.proposedUntil);
     }
 
     function _open() internal returns (uint256) {
@@ -170,9 +197,7 @@ contract CalpixEscrowTest is TestFhevm {
     }
 
     function test_open_rejectsBorrowerEqualToLender() public {
-        EncryptedInput memory e = encryptValues(
-            tvUint64(PRINCIPAL), tvUint64(INIT_BPS), tvUint64(CALL_BPS), tvUint64(LIQ_BPS), address(escrow), lender.addr
-        );
+        EncryptedInput memory e = _enc(INIT_BPS, CALL_BPS, LIQ_BPS);
         CalpixEscrow.OpenParams memory p = CalpixEscrow.OpenParams({
             borrower: lender.addr,
             auditor: address(0),
@@ -181,6 +206,8 @@ contract CalpixEscrowTest is TestFhevm {
             debtToken: address(cUSD),
             priceFeed: address(feed),
             cureWindow: CURE,
+            term: TERM,
+            maxPriceAge: 1 days,
             penaltyBps: PENALTY_BPS
         });
         vm.prank(lender.addr);
@@ -191,6 +218,7 @@ contract CalpixEscrowTest is TestFhevm {
             e.externalEuint64At(1),
             e.externalEuint64At(2),
             e.externalEuint64At(3),
+            e.externalEuint64At(4),
             e.inputProof()
         );
     }
@@ -354,7 +382,7 @@ contract CalpixEscrowTest is TestFhevm {
         assertEq(_balance(cUSD, lender), 50_000 * USD);
         vm.prank(borrower.addr);
         escrow.requestCheck(id, CalpixEscrow.Check.Close);
-        _settle(id);
+        _settleClose(id);
         assertEq(uint8(escrow.statusOf(id)), uint8(CalpixEscrow.Status.Closed));
         assertEq(_balance(cBNB, borrower), 100 * BNB);
     }
@@ -371,7 +399,7 @@ contract CalpixEscrowTest is TestFhevm {
         _repay(id, PRINCIPAL - 1);
         vm.prank(borrower.addr);
         escrow.requestCheck(id, CalpixEscrow.Check.Close);
-        _settle(id);
+        _settleClose(id);
         assertEq(uint8(escrow.statusOf(id)), uint8(CalpixEscrow.Status.Active));
         assertEq(_collateral(id, borrower), 30 * BNB);
     }
@@ -472,9 +500,7 @@ contract CalpixEscrowTest is TestFhevm {
     }
 
     function test_borrowerMustAcceptBeforePosting() public {
-        EncryptedInput memory e = encryptValues(
-            tvUint64(PRINCIPAL), tvUint64(INIT_BPS), tvUint64(CALL_BPS), tvUint64(LIQ_BPS), address(escrow), lender.addr
-        );
+        EncryptedInput memory e = _enc(INIT_BPS, CALL_BPS, LIQ_BPS);
         CalpixEscrow.OpenParams memory p = CalpixEscrow.OpenParams({
             borrower: borrower.addr,
             auditor: address(0),
@@ -483,6 +509,8 @@ contract CalpixEscrowTest is TestFhevm {
             debtToken: address(cUSD),
             priceFeed: address(feed),
             cureWindow: CURE,
+            term: TERM,
+            maxPriceAge: 1 days,
             penaltyBps: PENALTY_BPS
         });
         vm.prank(lender.addr);
@@ -492,6 +520,7 @@ contract CalpixEscrowTest is TestFhevm {
             e.externalEuint64At(1),
             e.externalEuint64At(2),
             e.externalEuint64At(3),
+            e.externalEuint64At(4),
             e.inputProof()
         );
         (externalEuint64 h, bytes memory proof) = encryptUint64(BNB, address(escrow), borrower.addr);
@@ -514,25 +543,269 @@ contract CalpixEscrowTest is TestFhevm {
         _post(id, 30 * BNB);
         vm.prank(borrower.addr);
         escrow.requestCheck(id, CalpixEscrow.Check.Close);
-        (bool result, bytes memory proof) = decryptPublicWithSignatures(escrow.pendingResult(id));
+        (, ebool handle) = escrow.closingOf(id);
+        (bool result, bytes memory proof) = decryptPublicWithSignatures(handle);
         vm.prank(borrower.addr);
         escrow.draw(id);
         vm.expectRevert(CalpixEscrow.NoPendingCheck.selector);
-        escrow.settle(id, result, proof);
+        escrow.settleClose(id, result, proof);
         assertEq(_collateral(id, lender), 30 * BNB);
     }
 
-    function test_repay_cancelsPendingCheckSoBorrowerCanCure() public {
+    function test_zeroTopUp_cannotCancelAPublishedCheck() public {
         uint256 id = _active(30 * BNB);
         feed.set(500e8);
-        _check(id, CalpixEscrow.Check.Call);
+        _requestAndPublish(id, CalpixEscrow.Check.Call);
+        _post(id, 0);
+        _repay(id, 0);
+        _settle(id);
+        assertEq(uint8(escrow.statusOf(id)), uint8(CalpixEscrow.Status.MarginCall));
+    }
+
+    function test_zeroTopUp_cannotCancelASealedCheck() public {
+        uint256 id = _active(30 * BNB);
+        feed.set(500e8);
         vm.prank(lender.addr);
         escrow.requestCheck(id, CalpixEscrow.Check.Call);
+        _post(id, 0);
+        vm.prank(lender.addr);
+        escrow.publish(id);
+        _settle(id);
+        assertEq(uint8(escrow.statusOf(id)), uint8(CalpixEscrow.Status.MarginCall));
+    }
+
+    function test_realTopUp_afterAStaleShortCheckIsCuredByAFreshOne() public {
+        uint256 id = _active(30 * BNB);
+        feed.set(500e8);
+        _requestAndPublish(id, CalpixEscrow.Check.Call);
         _post(id, 2 * BNB);
-        (CalpixEscrow.Check kind,,) = escrow.pendingOf(id);
-        assertEq(uint8(kind), uint8(CalpixEscrow.Check.None));
+        _settle(id);
+        assertEq(uint8(escrow.statusOf(id)), uint8(CalpixEscrow.Status.MarginCall));
         _check(id, CalpixEscrow.Check.Call);
         assertEq(uint8(escrow.statusOf(id)), uint8(CalpixEscrow.Status.Active));
+    }
+
+    function test_closeRequest_cannotBlockTheLendersCheckOrLiquidation() public {
+        uint256 id = _active(30 * BNB);
+        feed.set(470e8);
+        vm.prank(borrower.addr);
+        escrow.requestCheck(id, CalpixEscrow.Check.Close);
+        _check(id, CalpixEscrow.Check.Liquidation);
+        assertEq(uint8(escrow.statusOf(id)), uint8(CalpixEscrow.Status.Liquidatable));
+        vm.prank(borrower.addr);
+        escrow.requestCheck(id, CalpixEscrow.Check.Close);
+        vm.prank(lender.addr);
+        escrow.liquidate(id);
+        _settle(id);
+        assertEq(uint8(escrow.statusOf(id)), uint8(CalpixEscrow.Status.Liquidated));
+        vm.expectRevert(CalpixEscrow.NoPendingCheck.selector);
+        escrow.settleClose(id, false, "");
+    }
+
+    function test_liquidatable_borrowerCanTopUpAndReturnToActive() public {
+        uint256 id = _active(30 * BNB);
+        feed.set(470e8);
+        _check(id, CalpixEscrow.Check.Liquidation);
+        _post(id, 10 * BNB);
+        vm.prank(borrower.addr);
+        escrow.requestCheck(id, CalpixEscrow.Check.Call);
+        vm.prank(borrower.addr);
+        escrow.publish(id);
+        _settle(id);
+        assertEq(uint8(escrow.statusOf(id)), uint8(CalpixEscrow.Status.Active));
+    }
+
+    function test_accept_rejectsTermsTheBorrowerDidNotSee() public {
+        EncryptedInput memory e = _enc(INIT_BPS, CALL_BPS, LIQ_BPS);
+        CalpixEscrow.OpenParams memory p = CalpixEscrow.OpenParams({
+            borrower: borrower.addr,
+            auditor: address(0),
+            auditorUntil: 0,
+            collateralToken: address(cBNB),
+            debtToken: address(cUSD),
+            priceFeed: address(feed),
+            cureWindow: CURE,
+            term: TERM,
+            maxPriceAge: 1 days,
+            penaltyBps: PENALTY_BPS
+        });
+        vm.prank(lender.addr);
+        uint256 id = escrow.open(
+            p,
+            e.externalEuint64At(0),
+            e.externalEuint64At(1),
+            e.externalEuint64At(2),
+            e.externalEuint64At(3),
+            e.externalEuint64At(4),
+            e.inputProof()
+        );
+        bytes32 seen = escrow.termsHashOf(id);
+        vm.prank(lender.addr);
+        escrow.proposeAuditor(id, stranger.addr, uint64(block.timestamp + 1 days));
+        vm.prank(borrower.addr);
+        vm.expectRevert(CalpixEscrow.TermsChanged.selector);
+        escrow.accept(id, seen);
+        bytes32 termsHash = escrow.termsHashOf(id);
+        vm.prank(borrower.addr);
+        escrow.accept(id, termsHash);
+        (address account,,,) = _auditor(id);
+        assertEq(account, stranger.addr);
+    }
+
+    function test_fee_isAddedToTheDebtAtDraw() public {
+        fee = 250 * USD;
+        uint256 id = _active(30 * BNB);
+        assertEq(_debt(id, borrower), PRINCIPAL + 250 * USD);
+        assertEq(_balance(cUSD, borrower), 1_000 * USD + PRINCIPAL);
+        assertEq(decrypt(escrow.feeOf(id), address(escrow), auditor.key), 250 * USD);
+    }
+
+    function test_fee_isNotChargedWhenNothingWasPaidOut() public {
+        fee = 250 * USD;
+        uint256 id = _open();
+        _post(id, 1 * BNB);
+        vm.prank(borrower.addr);
+        escrow.draw(id);
+        assertEq(_debt(id, borrower), 0);
+    }
+
+    function test_maturity_unpaidDebtIsShortEvenWhenFullyCovered() public {
+        uint256 id = _active(60 * BNB);
+        _check(id, CalpixEscrow.Check.Call);
+        assertEq(uint8(escrow.statusOf(id)), uint8(CalpixEscrow.Status.Active));
+        vm.warp(block.timestamp + TERM + 1);
+        feed.set(600e8);
+        _check(id, CalpixEscrow.Check.Call);
+        assertEq(uint8(escrow.statusOf(id)), uint8(CalpixEscrow.Status.MarginCall));
+        _post(id, 10 * BNB);
+        vm.warp(block.timestamp + CURE + 1);
+        feed.set(600e8);
+        _check(id, CalpixEscrow.Check.Call);
+        assertEq(uint8(escrow.statusOf(id)), uint8(CalpixEscrow.Status.Liquidatable));
+        vm.prank(lender.addr);
+        escrow.liquidate(id);
+        _settle(id);
+        assertEq(uint8(escrow.statusOf(id)), uint8(CalpixEscrow.Status.Liquidated));
+        assertEq(_balance(cBNB, lender), 17_500_000);
+    }
+
+    function test_maturity_repaidLoanIsNotShort() public {
+        uint256 id = _active(30 * BNB);
+        _repay(id, PRINCIPAL);
+        vm.warp(block.timestamp + TERM + 1);
+        _check(id, CalpixEscrow.Check.Call);
+        assertEq(uint8(escrow.statusOf(id)), uint8(CalpixEscrow.Status.Active));
+    }
+
+    function _openWith(address collateral, uint8 expectRevert) internal returns (uint256 id) {
+        EncryptedInput memory e = _enc(INIT_BPS, CALL_BPS, LIQ_BPS);
+        CalpixEscrow.OpenParams memory p = CalpixEscrow.OpenParams({
+            borrower: borrower.addr,
+            auditor: address(0),
+            auditorUntil: 0,
+            collateralToken: collateral,
+            debtToken: address(cUSD),
+            priceFeed: address(feed),
+            cureWindow: CURE,
+            term: TERM,
+            maxPriceAge: 1 days,
+            penaltyBps: PENALTY_BPS
+        });
+        vm.prank(lender.addr);
+        if (expectRevert == 1) vm.expectRevert(CalpixEscrow.InvalidTerms.selector);
+        id = escrow.open(
+            p,
+            e.externalEuint64At(0),
+            e.externalEuint64At(1),
+            e.externalEuint64At(2),
+            e.externalEuint64At(3),
+            e.externalEuint64At(4),
+            e.inputProof()
+        );
+    }
+
+    function test_decimals_eightDecimalCollateralIsPricedLikeSixDecimal() public {
+        TokenWithDecimals wide = new TokenWithDecimals("cBNB8", 8);
+        wide.mint(borrower.addr, 100e8);
+        vm.prank(borrower.addr);
+        wide.setOperator(address(escrow), type(uint48).max);
+        uint256 id = _openWith(address(wide), 0);
+        bytes32 termsHash = escrow.termsHashOf(id);
+        vm.prank(borrower.addr);
+        escrow.accept(id, termsHash);
+
+        (externalEuint64 h, bytes memory proof) = encryptUint64(28e8, address(escrow), borrower.addr);
+        vm.prank(borrower.addr);
+        escrow.postCollateral(id, h, proof);
+        vm.prank(borrower.addr);
+        escrow.draw(id);
+        assertEq(_debt(id, borrower), 0);
+
+        (h, proof) = encryptUint64(2e8, address(escrow), borrower.addr);
+        vm.prank(borrower.addr);
+        escrow.postCollateral(id, h, proof);
+        id = _openWith(address(wide), 0);
+        termsHash = escrow.termsHashOf(id);
+        vm.prank(borrower.addr);
+        escrow.accept(id, termsHash);
+        (h, proof) = encryptUint64(30e8, address(escrow), borrower.addr);
+        vm.prank(borrower.addr);
+        escrow.postCollateral(id, h, proof);
+        vm.prank(borrower.addr);
+        escrow.draw(id);
+        assertEq(_debt(id, borrower), PRINCIPAL);
+
+        feed.set(470e8);
+        _check(id, CalpixEscrow.Check.Liquidation);
+        vm.prank(lender.addr);
+        escrow.liquidate(id);
+        _settle(id);
+        assertEq(decrypt(wide.confidentialBalanceOf(lender.addr), address(wide), lender.key), 2_234_042_553);
+    }
+
+    function test_decimals_rejectsAGapTheMathCannotHold() public {
+        TokenWithDecimals huge = new TokenWithDecimals("c12", 12);
+        _openWith(address(huge), 1);
+    }
+
+    function test_open_rejectsMissingTermOrLoosePriceAge() public {
+        EncryptedInput memory e = _enc(INIT_BPS, CALL_BPS, LIQ_BPS);
+        CalpixEscrow.OpenParams memory p = CalpixEscrow.OpenParams({
+            borrower: borrower.addr,
+            auditor: address(0),
+            auditorUntil: 0,
+            collateralToken: address(cBNB),
+            debtToken: address(cUSD),
+            priceFeed: address(feed),
+            cureWindow: CURE,
+            term: 0,
+            maxPriceAge: 1 days,
+            penaltyBps: PENALTY_BPS
+        });
+        vm.startPrank(lender.addr);
+        vm.expectRevert(CalpixEscrow.InvalidTerms.selector);
+        escrow.open(
+            p,
+            e.externalEuint64At(0),
+            e.externalEuint64At(1),
+            e.externalEuint64At(2),
+            e.externalEuint64At(3),
+            e.externalEuint64At(4),
+            e.inputProof()
+        );
+        p.term = TERM;
+        p.maxPriceAge = 2 days;
+        vm.expectRevert(CalpixEscrow.InvalidTerms.selector);
+        escrow.open(
+            p,
+            e.externalEuint64At(0),
+            e.externalEuint64At(1),
+            e.externalEuint64At(2),
+            e.externalEuint64At(3),
+            e.externalEuint64At(4),
+            e.inputProof()
+        );
+        vm.stopPrank();
     }
 
     function test_requestCheck_onlyParties() public {
@@ -551,7 +824,7 @@ contract CalpixEscrowTest is TestFhevm {
         _repay(id, PRINCIPAL);
         vm.prank(borrower.addr);
         escrow.requestCheck(id, CalpixEscrow.Check.Close);
-        _settle(id);
+        _settleClose(id);
         assertEq(uint8(escrow.statusOf(id)), uint8(CalpixEscrow.Status.Closed));
         assertEq(_balance(cBNB, borrower), 100 * BNB);
     }

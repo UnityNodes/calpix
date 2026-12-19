@@ -16,8 +16,8 @@ contract DemoPriceFeed is IPriceFeed {
 
     error NotOwner();
 
-    constructor(int256 answer_) {
-        owner = msg.sender;
+    constructor(address owner_, int256 answer_) {
+        owner = owner_;
         _set(answer_);
     }
 

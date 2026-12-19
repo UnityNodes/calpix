@@ -8,13 +8,12 @@ import {ConfidentialWBNB} from "../src/ConfidentialWBNB.sol";
 
 contract Deploy is Script {
     address constant WBNB = 0xae13d989daC2f0dEbFf460aC112a837C89BAa7cd;
-    uint256 constant MAX_PRICE_AGE = 1 days;
 
     function run() external returns (CalpixEscrow escrow, ConfidentialWBNB cwbnb) {
         require(block.chainid == 97, "BSC testnet only");
         vm.startBroadcast(vm.envUint("DEPLOYER_PRIVATE_KEY"));
         cwbnb = new ConfidentialWBNB(IERC20(WBNB));
-        escrow = new CalpixEscrow(MAX_PRICE_AGE);
+        escrow = new CalpixEscrow();
         vm.stopBroadcast();
         console2.log("ConfidentialWBNB", address(cwbnb));
         console2.log("CalpixEscrow", address(escrow));
