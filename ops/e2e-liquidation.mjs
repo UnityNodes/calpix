@@ -64,14 +64,14 @@ async function main() {
   };
   await send("open (demo feed, 120 s cure)", escrow(lender).open(params, ...terms.handles, terms.proof, GAS));
   const id = await escrow(lender).agreementCount();
-  log(`agreement #${id}: $10 loan against 0.03 cWBNB at $600 (ratio 180%)`);
+  log(`agreement #${id}: $10 loan against 0.03 cWBNB at $600 (178% of principal plus fee)`);
   await acceptTerms(id);
   const col = await encrypt(borrower, [COLLATERAL]);
   await send("postCollateral", escrow(borrower).postCollateral(id, col.handles[0], col.proof, GAS));
   await send("draw", escrow(borrower).draw(id, GAS));
   await expectStatus(id, "Active");
 
-  log("ratio 180% at $600: a routine check stays between the parties");
+  log("ratio 178% at $600: a routine check stays between the parties");
   await checkAndSettle(lender, id, CHECK.Call);
   await expectStatus(id, "Active");
 
@@ -88,12 +88,12 @@ async function main() {
 
   const top = await encrypt(borrower, [TOP_UP]);
   await send("top-up 0.002 cWBNB", escrow(borrower).postCollateral(id, top.handles[0], top.proof, GAS));
-  log("ratio now 160% ≥ 153%");
+  log("ratio now 158% ≥ 153%");
   await checkAndSettle(borrower, id, CHECK.Call);
   await expectStatus(id, "Active");
 
   await setPrice(470);
-  log("ratio now 150.4%: below call line 153%, above liquidation line 143%");
+  log("ratio now 148.9%: below call line 153%, above liquidation line 143%");
   await checkAndSettle(lender, id, CHECK.Call);
   await expectStatus(id, "MarginCall");
   const deadline = Number(await escrow(lender).cureDeadlineOf(id));

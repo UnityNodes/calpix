@@ -9,7 +9,7 @@ import { unseal } from "@/lib/fhe";
 import { bnbFromUnits, pct, units } from "@/lib/format";
 import { explain } from "@/lib/tx";
 
-type Book = { principal: bigint; debt: bigint; collateral: bigint; initBps: bigint; callBps: bigint; liqBps: bigint };
+type Book = { principal: bigint; fee: bigint; debt: bigint; collateral: bigint; initBps: bigint; callBps: bigint; liqBps: bigint };
 
 const ratioOf = (b: Pick<Book, "collateral" | "debt">, price: number) => (Number(b.collateral) * price) / Number(b.debt);
 
@@ -26,10 +26,11 @@ export function SealedBook({ a, price, onRead }: { a: Agreement; price?: number;
     setMessage("");
     try {
       const h = await readHandles(a.id);
-      const items = [h.principal, h.debt, h.collateral, h.initBps, h.callBps, h.liqBps].map((handle) => ({ handle, contract: ADDR.escrow }));
+      const items = [h.principal, h.fee, h.debt, h.collateral, h.initBps, h.callBps, h.liqBps].map((handle) => ({ handle, contract: ADDR.escrow }));
       const out = await unseal(wallet, items);
       const next = {
         principal: out[h.principal],
+        fee: out[h.fee],
         debt: out[h.debt],
         collateral: out[h.collateral],
         initBps: out[h.initBps],
@@ -49,6 +50,7 @@ export function SealedBook({ a, price, onRead }: { a: Agreement; price?: number;
   const ratio = book && price && book.debt > 0n ? ratioOf(book, price) : null;
   const rows: Array<[string, string | null]> = [
     ["Principal", book ? `${units(book.principal)} cUSDC` : null],
+    ["Fee", book ? `${units(book.fee)} cUSDC` : null],
     ["Debt now", book ? `${units(book.debt)} cUSDC` : null],
     ["Collateral", book ? `${bnbFromUnits(book.collateral)} cWBNB` : null],
     ["Opening ratio", book ? pct(book.initBps) : null],

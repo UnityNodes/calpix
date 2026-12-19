@@ -8,6 +8,7 @@ export const ADDR = {
   usdc: deployment.USDCMock as `0x${string}`,
   chainlinkBnbUsd: deployment.priceFeedBNBUSD as `0x${string}`,
   demoFeed: deployment.DemoPriceFeed as `0x${string}`,
+  demoFeeds: deployment.DemoFeeds as `0x${string}`,
 };
 
 export const RPC_URLS = [
@@ -25,8 +26,9 @@ export const TOKENS: Record<string, { symbol: string; label: string }> = {
   [ADDR.cusdc.toLowerCase()]: { symbol: "cUSDC", label: "Zama cUSDC mock" },
 };
 
-export const FEEDS: Record<string, { label: string; demo: boolean }> = {
-  [ADDR.chainlinkBnbUsd.toLowerCase()]: { label: "Chainlink BNB / USD", demo: false },
-  [ADDR.demoFeed.toLowerCase()]: { label: "Demo BNB / USD, set by hand", demo: true },
-};
+export function feedInfo(feed: string) {
+  return feed.toLowerCase() === ADDR.chainlinkBnbUsd.toLowerCase()
+    ? { label: "Chainlink BNB / USD", demo: false }
+    : { label: "Demo BNB / USD, set by its owner", demo: true };
+}
 

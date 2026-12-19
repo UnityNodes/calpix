@@ -140,10 +140,12 @@ export function SiteSections() {
             {[
               "Principal is paid out only if collateral covers the opening ratio, checked on encrypted values.",
               "Margin call when the ratio falls under the call line, then a cure window set in the terms.",
-              "Liquidation only after the window, and only if the loan is still short at that moment.",
+              "Below the liquidation line there is no window: the loan is liquidatable at once, and it is rechecked at the moment of seizure.",
               "Seizure is the debt plus the penalty at the feed price, capped at the collateral. The rest goes back.",
-              "Any balance change cancels a pending check, so a top-up cannot be outrun by a stale result.",
-              "A check is read by the parties first. Only an answer that moves the status is made public, and prices older than a day are refused.",
+              "A top-up of zero cannot cancel a check. A result stays until it is settled or expires, and a fresh check after a real top-up restores the loan.",
+              "The borrower accepts a hash of the exact terms: tokens, price feed, sealed lines, fee and auditor. Nothing can be swapped in between.",
+              "The fee is sealed and added to the debt at the draw. After the term, unpaid debt counts as short whatever the price.",
+              "A check is read by the parties first. Only an answer that moves the status is made public, and prices older than the age set in the terms are refused.",
             ].map((line) => (
               <li key={line} className="flex gap-3">
                 <MinusIcon size={18} className="mt-1 shrink-0 text-peach" />

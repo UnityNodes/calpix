@@ -16,7 +16,7 @@ export function Record() {
         <h2 className="font-display min-w-0 text-[clamp(1.5rem,4.2vw,3.6rem)] leading-[0.95] font-extrabold uppercase">
           One loan,
           <br />
-          six transactions
+          six steps
         </h2>
         <p className="max-w-[52ch] text-paper/70">
           Agreement #{RUN.agreement} on BSC testnet, {RUN.date}. The left column is what a block explorer shows. Hover a row, or tap

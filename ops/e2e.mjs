@@ -23,10 +23,10 @@ import {
   userDecrypt,
 } from "./lib.mjs";
 
-const PRINCIPAL = 10_000_000n;
-const FEE = 100_000n;
-const COLLATERAL_WEI = parseEther("0.05");
-const COLLATERAL_UNITS = 50_000n;
+const PRINCIPAL = 5_000_000n;
+const FEE = 50_000n;
+const COLLATERAL_WEI = parseEther("0.03");
+const COLLATERAL_UNITS = 30_000n;
 
 const ZERO = "0x" + "0".repeat(64);
 
@@ -54,7 +54,7 @@ async function prepare() {
 
 async function main() {
   const [, answer] = await new Contract(deployments.priceFeedBNBUSD, feedAbi, provider).latestRoundData();
-  log(`BNB/USD ${Number(answer) / 1e8}; collateral 0.05 BNB ≈ $${(Number(answer) / 1e8 * 0.05).toFixed(2)}, loan $10, initial ratio 174%`);
+  log(`BNB/USD ${Number(answer) / 1e8}; collateral 0.03 BNB ≈ $${(Number(answer) / 1e8 * 0.03).toFixed(2)}, loan $5, initial ratio 174%`);
 
   await prepare();
 

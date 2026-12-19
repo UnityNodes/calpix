@@ -8,7 +8,7 @@ import { statusLabel, statusTone } from "@/components/app/status-strip";
 import { WalletPrep } from "@/components/app/wallet-prep";
 import { Numeral } from "@/components/glyphs";
 import type { Agreement } from "@/lib/chain";
-import { FEEDS, TOKENS } from "@/lib/config";
+import { TOKENS, feedInfo } from "@/lib/config";
 import { duration, short } from "@/lib/format";
 import { useAgreements } from "@/lib/hooks";
 
@@ -42,7 +42,7 @@ function Row({ a, role }: { a: Agreement; role: string | null }) {
           {TOKENS[a.debtToken.toLowerCase()]?.symbol ?? short(a.debtToken)}
         </p>
         <p className="hidden text-sm text-dim md:block">
-          {FEEDS[a.priceFeed.toLowerCase()]?.demo ? "Demo price" : "Chainlink"} · cure {duration(a.cureWindow)}
+          {feedInfo(a.priceFeed).demo ? "Demo price" : "Chainlink"} · cure {duration(a.cureWindow)}
         </p>
         <span className="text-right text-[11px] tracking-[0.14em] text-peach uppercase">{role ?? ""}</span>
       </Link>

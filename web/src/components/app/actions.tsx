@@ -40,7 +40,7 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
   const { run, write, step, steps, error, busy, address } = useRunner();
   const role = roleIn(a, address, now);
   const [collateral, setCollateral] = useState("0.03");
-  const [repay, setRepay] = useState("10");
+  const [repay, setRepay] = useState("10.1");
   const [withdraw, setWithdraw] = useState("0.001");
   const { data: wallet } = useWalletClient();
   const [privateBit, setPrivateBit] = useState<{ at: number; short: boolean } | null>(null);
@@ -58,12 +58,25 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
         ? myBit
         : s === "Active"
           ? myBit
-          : s === "MarginCall" && (!myBit || now >= a.cureDeadline);
+          : s === "Liquidatable"
+            ? !myBit
+            : s === "MarginCall" && (!myBit || now >= a.cureDeadline);
+  const closingLive = a.closingAt > 0 && a.closingAt + 3600 > now;
 
   const settle = async () => {
     const handle = await publicClient.readContract({ ...escrow, functionName: "pendingResult", args: [a.id] });
     const { result, proof } = await step("Zama decrypts the one public bit", () => revealBit(handle));
     await write(`Settle: result ${result ? "yes" : "no"}`, { ...escrow, functionName: "settle", args: [a.id, result, proof] });
+  };
+
+  const settleClose = async () => {
+    const [, handle] = await publicClient.readContract({ ...escrow, functionName: "closingOf", args: [a.id] });
+    const { result, proof } = await step("Zama decrypts whether the debt is zero", () => revealBit(handle));
+    await write(`Settle the close: ${result ? "repaid" : "debt outstanding"}`, {
+      ...escrow,
+      functionName: "settleClose",
+      args: [a.id, result, proof],
+    });
   };
 
   const readPrivately = async () => {
@@ -79,7 +92,7 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
   const check = (kind: number, label: string) =>
     run(async () => {
       await write(label, { ...escrow, functionName: "requestCheck", args: [a.id, kind] });
-      if (kind === CHECK.Close) await settle();
+      if (kind === CHECK.Close) await settleClose();
       else await readPrivately();
     });
 
@@ -96,8 +109,19 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
       await write(label, { ...escrow, functionName: fn, args: [a.id, sealed.handles[0], sealed.proof] });
     });
 
-  const plain = (label: string, fn: "accept" | "draw" | "cancel" | "acceptAuditor" | "removeAuditor") =>
+  const plain = (label: string, fn: "draw" | "cancel" | "removeAuditor") =>
     run(() => write(label, { ...escrow, functionName: fn, args: [a.id] }));
+
+  const acceptAuditor = () =>
+    run(() =>
+      write("Accept this auditor", {
+        ...escrow,
+        functionName: "acceptAuditor",
+        args: [a.id, a.auditor.proposed, BigInt(a.auditor.proposedUntil)],
+      }),
+    );
+
+  const accept = () => run(() => write("Accept exactly these terms", { ...escrow, functionName: "accept", args: [a.id, a.termsHash] }));
 
   if (!address) return <p className="text-sm text-dim">Connect a wallet to act on this agreement.</p>;
   if (!role) return <p className="text-sm text-dim">This wallet has no role here, so it sees only the public record.</p>;
@@ -165,14 +189,14 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
 
   if (role === "Borrower" && s === "Open" && !a.accepted) {
     blocks.push(
-      <button key="accept" type="button" className={`${btn} cx-btn-solid`} disabled={busy} onClick={() => plain("Accept the terms", "accept")}>
+      <button key="accept" type="button" className={`${btn} cx-btn-solid`} disabled={busy} onClick={accept}>
         Accept the terms
       </button>,
     );
   }
   if (role === "Borrower" && a.accepted && a.auditor.proposed !== "0x0000000000000000000000000000000000000000") {
     blocks.push(
-      <button key="aa" type="button" className={btn} disabled={busy} onClick={() => plain("Accept the auditor", "acceptAuditor")}>
+      <button key="aa" type="button" className={btn} disabled={busy} onClick={acceptAuditor}>
         Accept the proposed auditor
       </button>,
     );
@@ -232,14 +256,32 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
       </div>,
     );
   }
-  if (role === "Borrower" && ["Open", "Active", "MarginCall", "Liquidatable"].includes(s) && !publishedLive) {
+  if (closingLive) {
+    blocks.push(
+      <button key="closing" type="button" className={`${btn} cx-btn-solid`} disabled={busy} onClick={() => run(settleClose)}>
+        Settle the close request
+      </button>,
+    );
+  }
+  if (role === "Borrower" && ["Open", "Active", "MarginCall", "Liquidatable"].includes(s)) {
     blocks.push(
       <button key="close" type="button" className={btn} disabled={busy} onClick={() => check(CHECK.Close, "Ask to close")}>
         Close and take collateral back
       </button>,
     );
   }
-  if (["Active", "MarginCall"].includes(s) && !publishedLive) {
+  const canCheck = role === "Lender" || role === "Borrower";
+  if (canCheck && s === "Liquidatable" && !publishedLive) {
+    blocks.push(
+      <div key="recheck" className="grid gap-1">
+        <button type="button" className={`${btn} justify-center`} disabled={busy} onClick={() => check(CHECK.Call, "Check the call line")}>
+          Check call line
+        </button>
+        <p className="text-xs text-dim">If the loan is covered again, publishing the answer returns it to active.</p>
+      </div>,
+    );
+  }
+  if (canCheck && ["Active", "MarginCall"].includes(s) && !publishedLive) {
     blocks.push(
       <div key="checks" className="grid gap-2 sm:grid-cols-2">
         <button type="button" className={`${btn} justify-center`} disabled={busy} onClick={() => check(CHECK.Call, "Check the call line")}>

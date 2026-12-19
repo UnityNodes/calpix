@@ -3,7 +3,7 @@ import { bscTestnet } from "viem/chains";
 import { createConfig } from "wagmi";
 import { injected } from "wagmi/connectors";
 import { escrowAbi } from "./escrow-abi";
-import { feedAbi } from "./abi";
+import { demoFeedsAbi, feedAbi } from "./abi";
 import { ADDR, RPC_URLS } from "./config";
 
 const transport = () => fallback(RPC_URLS.map((url) => http(url, { retryCount: 1, timeout: 12_000 })), { rank: false });
@@ -30,7 +30,12 @@ export type Agreement = {
   debtToken: Address;
   priceFeed: Address;
   cureWindow: number;
+  term: number;
+  maxPriceAge: number;
   penaltyBps: number;
+  dueAt: number;
+  termsHash: `0x${string}`;
+  closingAt: number;
   status: Status;
   accepted: boolean;
   cureDeadline: number;
@@ -45,13 +50,16 @@ export async function agreementCount() {
 }
 
 export async function readAgreement(id: bigint): Promise<Agreement> {
-  const [terms, status, accepted, cure, auditor, pending] = await Promise.all([
+  const [terms, status, accepted, cure, auditor, pending, dueAt, termsHash, closing] = await Promise.all([
     publicClient.readContract({ ...escrow, functionName: "termsOf", args: [id] }),
     publicClient.readContract({ ...escrow, functionName: "statusOf", args: [id] }),
     publicClient.readContract({ ...escrow, functionName: "isAccepted", args: [id] }),
     publicClient.readContract({ ...escrow, functionName: "cureDeadlineOf", args: [id] }),
     publicClient.readContract({ ...escrow, functionName: "auditorOf", args: [id] }),
     publicClient.readContract({ ...escrow, functionName: "pendingOf", args: [id] }),
+    publicClient.readContract({ ...escrow, functionName: "dueAtOf", args: [id] }),
+    publicClient.readContract({ ...escrow, functionName: "termsHashOf", args: [id] }),
+    publicClient.readContract({ ...escrow, functionName: "closingOf", args: [id] }),
   ]);
   return {
     id,
@@ -61,7 +69,12 @@ export async function readAgreement(id: bigint): Promise<Agreement> {
     debtToken: terms.debtToken,
     priceFeed: terms.priceFeed,
     cureWindow: Number(terms.cureWindow),
+    term: Number(terms.term),
+    maxPriceAge: Number(terms.maxPriceAge),
     penaltyBps: Number(terms.penaltyBps),
+    dueAt: Number(dueAt),
+    termsHash,
+    closingAt: Number(closing[0]),
     status: STATUS[Number(status)],
     accepted,
     cureDeadline: Number(cure),
@@ -86,12 +99,25 @@ export async function readPrice(feed: Address) {
   return { usd: Number(answer) / 1e8, updatedAt: Number(updatedAt) };
 }
 
+export async function readFeedOwner(feed: Address) {
+  try {
+    return await publicClient.readContract({ address: feed, abi: feedAbi, functionName: "owner" });
+  } catch {
+    return undefined;
+  }
+}
+
+export async function readDemoFeed(owner: Address) {
+  return publicClient.readContract({ address: ADDR.demoFeeds, abi: demoFeedsAbi, functionName: "feedOf", args: [owner] });
+}
+
 export async function readHandles(id: bigint) {
-  const [principal, collateral, debt, thresholds] = await Promise.all([
+  const [principal, fee, collateral, debt, thresholds] = await Promise.all([
     publicClient.readContract({ ...escrow, functionName: "principalOf", args: [id] }),
+    publicClient.readContract({ ...escrow, functionName: "feeOf", args: [id] }),
     publicClient.readContract({ ...escrow, functionName: "collateralOf", args: [id] }),
     publicClient.readContract({ ...escrow, functionName: "debtOf", args: [id] }),
     publicClient.readContract({ ...escrow, functionName: "thresholdsOf", args: [id] }),
   ]);
-  return { principal, collateral, debt, initBps: thresholds[0], callBps: thresholds[1], liqBps: thresholds[2] };
+  return { principal, fee, collateral, debt, initBps: thresholds[0], callBps: thresholds[1], liqBps: thresholds[2] };
 }

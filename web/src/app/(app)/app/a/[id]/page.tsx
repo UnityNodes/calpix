@@ -8,11 +8,11 @@ import { Actions } from "@/components/app/actions";
 import { DitherGlyph } from "@/components/bit/glyph";
 import { publicBit } from "@/components/bit/status-bit";
 import { DemoPrice } from "@/components/app/demo-price";
+import { PublicTimeline } from "@/components/app/public-timeline";
 import { SealedBook } from "@/components/app/sealed-book";
 import { StatusStrip, statusLabel, statusTone } from "@/components/app/status-strip";
-import { feedAbi } from "@/lib/abi";
-import { publicClient, readPrice } from "@/lib/chain";
-import { ADDR, EXPLORER, FEEDS, TOKENS } from "@/lib/config";
+import { readFeedOwner, readPrice } from "@/lib/chain";
+import { EXPLORER, TOKENS, feedInfo } from "@/lib/config";
 import { dollars, duration, pct, short } from "@/lib/format";
 import { useAgreement } from "@/lib/hooks";
 
@@ -49,14 +49,15 @@ export default function AgreementPage() {
     queryFn: () => readPrice(a!.priceFeed),
   });
   const demoOwner = useQuery({
-    queryKey: ["demo-owner"],
-    queryFn: () => publicClient.readContract({ address: ADDR.demoFeed, abi: feedAbi, functionName: "owner" }),
+    queryKey: ["feed-owner", a?.priceFeed],
+    enabled: Boolean(a),
+    queryFn: async () => (await readFeedOwner(a!.priceFeed)) ?? null,
   });
 
   if (isLoading) return <div className="skeleton h-64" />;
   if (error || !a || a.status === "None") return <p className="text-coral">Agreement #{params.id} was not found on the escrow.</p>;
 
-  const feed = FEEDS[a.priceFeed.toLowerCase()];
+  const feed = feedInfo(a.priceFeed);
   const bit = publicBit(a.status);
   const left = a.cureDeadline - now;
   const pub: Array<[string, React.ReactNode]> = [
@@ -81,10 +82,15 @@ export default function AgreementPage() {
     [
       "Price",
       <span key="p">
-        {price.data ? dollars(price.data.usd) : "…"} <span className="text-xs text-dim">{feed?.label ?? short(a.priceFeed)}</span>
+        {price.data ? dollars(price.data.usd) : "…"} <span className="text-xs text-dim">{feed.label}</span>
       </span>,
     ],
     ["Cure window", duration(a.cureWindow)],
+    [
+      "Term",
+      a.dueAt ? `${duration(a.term)}, due ${new Date(a.dueAt * 1000).toLocaleDateString("en-GB")}` : `${duration(a.term)} from the draw`,
+    ],
+    ["Oldest price accepted", duration(a.maxPriceAge)],
     ["Penalty", pct(a.penaltyBps)],
     ["Terms accepted", a.accepted ? "Yes" : "Not yet"],
   ];
@@ -127,12 +133,13 @@ export default function AgreementPage() {
               ))}
             </dl>
           </section>
+          <PublicTimeline id={params.id} />
         </div>
         <aside className="grid content-start gap-4">
           <section className="leaf p-5">
             <Actions a={a} now={now} />
           </section>
-          {feed?.demo && <DemoPrice owner={demoOwner.data} current={price.data?.usd} />}
+          {feed.demo && <DemoPrice feed={a.priceFeed} owner={demoOwner.data ?? undefined} current={price.data?.usd} />}
         </aside>
       </div>
     </div>
