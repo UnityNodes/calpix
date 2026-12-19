@@ -54,7 +54,7 @@ function describe(name: string, args: Record<string, unknown>) {
     case "AuditorProposed":
       return "Lender proposed an auditor.";
     case "AuditorSet":
-      return "Auditor changed.";
+      return "The auditor was set or removed.";
     case "Cancelled":
       return "Lender cancelled before the draw. Collateral went back.";
     default:
