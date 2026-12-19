@@ -18,7 +18,7 @@ jobs:
           version: v1.7.1
       - run: npm ci
       - run: forge soldeer install
-      - run: forge build --sizes
+      - run: forge build --sizes --skip test --skip script
       - run: forge test -vv
 
   web:
