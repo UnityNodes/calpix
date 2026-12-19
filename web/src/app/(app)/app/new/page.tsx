@@ -5,10 +5,22 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { decodeEventLog, isAddress, parseUnits, zeroAddress } from "viem";
 import { Steps } from "@/components/app/steps";
+import { demoFeedsAbi } from "@/lib/abi";
+import { readDemoFeed } from "@/lib/chain";
 import { ADDR } from "@/lib/config";
 import { escrowAbi } from "@/lib/escrow-abi";
 import { encrypt64 } from "@/lib/fhe";
 import { useRunner } from "@/lib/hooks";
+
+const TERM = [
+  { label: "1 day (demo)", seconds: 86400 },
+  { label: "7 days", seconds: 7 * 86400 },
+  { label: "30 days", seconds: 30 * 86400 },
+  { label: "90 days", seconds: 90 * 86400 },
+];
+const DEMO = "demo";
+const DEMO_START_PRICE = 600n * 10n ** 8n;
+const PRICE_AGE = { demo: 86400, chainlink: 3600 };
 
 const CURE = [
   { label: "2 minutes (demo)", seconds: 120 },
@@ -36,8 +48,10 @@ export default function NewAgreement() {
   const [form, setForm] = useState({
     borrower: "",
     auditor: "",
-    feed: ADDR.demoFeed as string,
+    feed: DEMO as string,
     cure: 120,
+    term: 30 * 86400,
+    fee: "0.1",
     penalty: "5",
     principal: "10",
     init: "174",
@@ -50,13 +64,28 @@ export default function NewAgreement() {
   const ratiosOk = Number(form.init) >= Number(form.call) && Number(form.call) >= Number(form.liq) && Number(form.liq) >= 100;
   const borrowerOk = isAddress(form.borrower) && form.borrower.toLowerCase() !== address?.toLowerCase();
   const auditorOk = form.auditor === "" || (isAddress(form.auditor) && form.auditor.toLowerCase() !== form.borrower.toLowerCase());
-  const valid = Boolean(address) && borrowerOk && auditorOk && ratiosOk && Number(form.principal) > 0 && Number(form.penalty) <= 20;
+  const feeOk = Number(form.fee) >= 0 && Number(form.fee) <= Number(form.principal);
+  const valid =
+    Boolean(address) && borrowerOk && auditorOk && ratiosOk && feeOk && Number(form.principal) > 0 && Number(form.penalty) <= 20;
 
   const submit = () =>
     run(async () => {
       if (!address) throw new Error("Connect a wallet first");
-      const sealed = await step("Encrypt principal and ratios in this browser", () =>
-        encrypt64(address, [parseUnits(form.principal, 6), bps(form.init), bps(form.call), bps(form.liq)]),
+      let priceFeed = form.feed as `0x${string}`;
+      if (form.feed === DEMO) {
+        priceFeed = await readDemoFeed(address);
+        if (priceFeed === zeroAddress) {
+          await write("Create your own demo price feed", {
+            address: ADDR.demoFeeds,
+            abi: demoFeedsAbi,
+            functionName: "create",
+            args: [DEMO_START_PRICE],
+          });
+          priceFeed = await readDemoFeed(address);
+        }
+      }
+      const sealed = await step("Encrypt principal, fee and ratios in this browser", () =>
+        encrypt64(address, [parseUnits(form.principal, 6), parseUnits(form.fee || "0", 6), bps(form.init), bps(form.call), bps(form.liq)]),
       );
       const params = {
         borrower: form.borrower as `0x${string}`,
@@ -64,8 +93,10 @@ export default function NewAgreement() {
         auditorUntil: form.auditor ? BigInt(Math.floor(Date.now() / 1000) + 30 * 86400) : 0n,
         collateralToken: ADDR.cwbnb,
         debtToken: ADDR.cusdc,
-        priceFeed: form.feed as `0x${string}`,
+        priceFeed,
         cureWindow: form.cure,
+        term: form.term,
+        maxPriceAge: form.feed === DEMO ? PRICE_AGE.demo : PRICE_AGE.chainlink,
         penaltyBps: Number(bps(form.penalty)),
       };
       const receipt = await write("Open the agreement", {
@@ -109,6 +140,9 @@ export default function NewAgreement() {
             <Field label="Principal, cUSDC" sealed>
               <input className="cx-input" inputMode="decimal" value={form.principal} onChange={set("principal")} />
             </Field>
+            <Field label="Fee, cUSDC" sealed hint={feeOk ? "Added to the debt at the draw. Nobody else sees what the credit costs." : "Between zero and the principal."}>
+              <input className="cx-input" inputMode="decimal" value={form.fee} onChange={set("fee")} />
+            </Field>
             <Field label="Opening ratio, %" sealed hint="Collateral value over debt needed to draw.">
               <input className="cx-input" inputMode="decimal" value={form.init} onChange={set("init")} />
             </Field>
@@ -124,11 +158,11 @@ export default function NewAgreement() {
             </Field>
           </fieldset>
 
-          <fieldset className="leaf grid gap-5 p-5 md:grid-cols-3 md:p-6">
+          <fieldset className="leaf grid gap-5 p-5 md:grid-cols-2 md:p-6">
             <legend className="sr-only">Public terms</legend>
             <Field label="Price feed">
               <select className="cx-input" value={form.feed} onChange={set("feed")}>
-                <option value={ADDR.demoFeed}>Demo BNB/USD, set by hand</option>
+                <option value={DEMO}>Demo BNB/USD, you set the price</option>
                 <option value={ADDR.chainlinkBnbUsd}>Chainlink BNB/USD</option>
               </select>
             </Field>
@@ -137,6 +171,15 @@ export default function NewAgreement() {
                 {CURE.map((c) => (
                   <option key={c.seconds} value={c.seconds}>
                     {c.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Term" hint="After it, unpaid debt counts as short whatever the price.">
+              <select className="cx-input" value={form.term} onChange={(e) => setForm((f) => ({ ...f, term: Number(e.target.value) }))}>
+                {TERM.map((t) => (
+                  <option key={t.seconds} value={t.seconds}>
+                    {t.label}
                   </option>
                 ))}
               </select>

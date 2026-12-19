@@ -1,0 +1,28 @@
+`createInstance` is deprecated. Use the `@zama-fhe/sdk` package instead.
+11:46:16 BNB/USD 455.084; collateral 0.03 BNB ≈ $13.65, loan $5, initial ratio 174%
+11:46:21 lender mint USDCMock       0x59c79a3f05428f8d0e7bea16c7ffb6218c4aeae5f6d6fa312412f5ee7acc3c3a gas 52575
+11:46:26 lender approve             0x506907805dd2bb7b3b934093e33587c7fb13240ebf644b6ccf8da5ba2b91f358 gas 46892
+11:46:31 lender wrap → cUSDCMock    0x674059456e224cafe95bba6935be1478371b6d383de3a37e2796fb5979ef402b gas 349560
+11:46:36 lender operator cUSDC      0x98fb70e028844d2792462f384dd0cae29278438084dfdb756ca46d43c618e172 gas 34098
+11:46:44 borrower operator cWBNB    0xe1a148ce6987ce682fd72ead3feaac61ae40bd87abd1070bc1c2c4a248a3a20e gas 46364
+11:46:49 borrower operator cUSDC    0x1fd7ac521faae64df8ec0ab72d0cd4befda09aaca8f50959dcf66d340db6dca5 gas 51198
+11:46:52 borrower cWBNB before: 39668 units
+11:47:11 open (encrypted terms)     0x55053397f93ed4545aa06cac608f3504db06be26cb8eac47da3900d361927db3 gas 1391951
+11:47:11 agreement #1 status Open
+11:47:16 accept (bound to terms hash) 0x954d12b44d1e5080464e3c1a8bf50761aa4e0f09eb83038bc8f8fc6661c01ebe gas 293380
+11:47:34 postCollateral (encrypted) 0x4f9cb112b57ed2e48ebdd64b61c74953cdb1934447982801e7b5b4d10adaa991 gas 760022
+11:47:40 draw                       0xe2c1e0f216d9429a100623e26fb2a35165bd504edddf14540d8d7c9bef459f75 gas 794834
+11:47:40 status Active
+11:47:49 borrower sees: collateral 30000 units, debt 5050000, cUSDC balance 40000000
+11:47:52 auditor sees: debt 5050000
+11:47:57 requestCheck(Call)         0x3ae9360bf458c9fa341a856ca347f4938bb78f9c9abef0be04c96fabdc6c58fe gas 393746
+11:48:04 sealed bit = false, read by 0x750a2A only (6618 ms)
+11:48:04 nothing to act on, the bit stays sealed and status stays Active
+11:48:05 status after call check Active
+11:48:23 repay (encrypted)          0xa914c4d81b568600783df2bcfa2629382eaa93d48abcbff9a8c42e66c4e3d67f gas 749532
+11:48:28 requestCheck(Close)        0x6ec0b6328fb3edaf92b64de0673a863e6bbea6bee1aa57be49281013db966fa2 gas 201489
+11:48:31 public bit = true (2323 ms via relayer)
+11:48:36 settleClose                0x6a66ac7ac73ee50878c91333567124c47288070ea49ab3d33897c124b8832020 gas 880560
+11:48:36 status after close Closed
+11:48:39 borrower cWBNB after: 39668 units (before 39668)
+11:48:39 E2E OK

@@ -66,8 +66,8 @@ export function BitHero() {
             <span className="text-peach">one bit.</span>
           </h1>
           <p className="mt-7 max-w-[44ch] text-[17px] leading-relaxed text-paper/75">
-            Loan, collateral and every ratio stay encrypted with Zama FHE. When anyone checks the loan, the only thing made public
-            is whether it fell below the line.
+            Loan, collateral and every ratio stay encrypted with Zama FHE. A routine check publishes nothing: only the two parties
+            read its answer. One bit goes public only when the status of the loan has to move.
           </p>
           <div className="mt-9 flex flex-wrap gap-3">
             <Link href="/app" className="cx-btn cx-btn-solid">

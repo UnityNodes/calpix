@@ -4,6 +4,7 @@ import {
   GAS,
   auditor,
   borrower,
+  acceptTerms,
   checkAndSettle,
   settlePending,
   ctoken,
@@ -20,6 +21,7 @@ import {
 } from "./lib.mjs";
 
 const PRINCIPAL = 10_000_000n;
+const FEE = 100_000n;
 const COLLATERAL = 30_000n;
 const TOP_UP = 2_000n;
 const CURE_SECONDS = 120;
@@ -47,7 +49,7 @@ async function main() {
   log(`cWBNB before: lender ${lenderBefore}, borrower ${borrowerBefore}`);
 
   await setPrice(600);
-  const terms = await encrypt(lender, [PRINCIPAL, 17_400n, 15_300n, 14_300n]);
+  const terms = await encrypt(lender, [PRINCIPAL, FEE, 17_400n, 15_300n, 14_300n]);
   const params = {
     borrower: borrower.address,
     auditor: auditor.address,
@@ -56,35 +58,42 @@ async function main() {
     debtToken: deployments.cUSDCMock,
     priceFeed: deployments.DemoPriceFeed,
     cureWindow: CURE_SECONDS,
+    term: 30 * 86400,
+    maxPriceAge: 86400,
     penaltyBps: Number(PENALTY_BPS),
   };
   await send("open (demo feed, 120 s cure)", escrow(lender).open(params, ...terms.handles, terms.proof, GAS));
   const id = await escrow(lender).agreementCount();
-  log(`agreement #${id}: $10 loan against 0.03 cWBNB at $600 (ratio 180%)`);
-  await send("accept", escrow(borrower).accept(id, GAS));
+  log(`agreement #${id}: $10 loan against 0.03 cWBNB at $600 (178% of principal plus fee)`);
+  await acceptTerms(id);
   const col = await encrypt(borrower, [COLLATERAL]);
   await send("postCollateral", escrow(borrower).postCollateral(id, col.handles[0], col.proof, GAS));
   await send("draw", escrow(borrower).draw(id, GAS));
   await expectStatus(id, "Active");
 
-  log("ratio 180% at $600: a routine check stays between the parties");
+  log("ratio 178% at $600: a routine check stays between the parties");
   await checkAndSettle(lender, id, CHECK.Call);
   await expectStatus(id, "Active");
 
   await setPrice(500);
-  log("ratio now 150% < call line 153%");
-  await checkAndSettle(lender, id, CHECK.Call);
+  log("ratio now below the call line; the borrower tries to dodge the call with a zero top-up");
+  await send("requestCheck(Call), sealed", escrow(lender).requestCheck(id, CHECK.Call, GAS));
+  const zero = await encrypt(borrower, [0n]);
+  await send("borrower posts 0 cWBNB", escrow(borrower).postCollateral(id, zero.handles[0], zero.proof, GAS));
+  await send("publish", escrow(lender).publish(id, GAS));
+  await send("borrower posts 0 again", escrow(borrower).postCollateral(id, zero.handles[0], zero.proof, GAS));
+  await settlePending(lender, id);
   await expectStatus(id, "MarginCall");
   log(`cure deadline ${new Date(Number(await escrow(lender).cureDeadlineOf(id)) * 1000).toISOString()}`);
 
   const top = await encrypt(borrower, [TOP_UP]);
   await send("top-up 0.002 cWBNB", escrow(borrower).postCollateral(id, top.handles[0], top.proof, GAS));
-  log("ratio now 160% ≥ 153%");
+  log("ratio now 158% ≥ 153%");
   await checkAndSettle(borrower, id, CHECK.Call);
   await expectStatus(id, "Active");
 
   await setPrice(470);
-  log("ratio now 150.4%: below call line 153%, above liquidation line 143%");
+  log("ratio now 148.9%: below call line 153%, above liquidation line 143%");
   await checkAndSettle(lender, id, CHECK.Call);
   await expectStatus(id, "MarginCall");
   const deadline = Number(await escrow(lender).cureDeadlineOf(id));
@@ -100,7 +109,7 @@ async function main() {
   await expectStatus(id, "Liquidated");
 
   const total = COLLATERAL + TOP_UP;
-  const seize = (PRINCIPAL * 10n ** 8n * (10_000n + PENALTY_BPS)) / (470n * 10n ** 8n * 10_000n);
+  const seize = ((PRINCIPAL + FEE) * 10n ** 8n * (10_000n + PENALTY_BPS)) / (470n * 10n ** 8n * 10_000n);
   const refund = total - seize;
   const lenderAfter = await cwbnbOf(lender);
   const borrowerAfter = await cwbnbOf(borrower);
