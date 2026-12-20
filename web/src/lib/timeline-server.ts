@@ -1,13 +1,22 @@
 import "server-only";
-import { createPublicClient, http, parseEventLogs } from "viem";
+import { readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { createPublicClient, fallback, http, parseEventLogs, type PublicClient } from "viem";
 import { bscTestnet } from "viem/chains";
 import deployment from "./deployment.json";
+import { RPC_URLS } from "./config";
 import { escrowAbi } from "./escrow-abi";
+import seed from "./timeline-seed.json";
 
-const LOG_RPC = process.env.LOG_RPC_URL ?? "https://bsc-testnet-rpc.publicnode.com";
-const CHUNK = 40_000n;
 const CHECK_NAME = ["None", "Call", "Liquidation", "Close", "Seize"];
 const STATUS = ["None", "Open", "Active", "MarginCall", "Liquidatable", "Liquidated", "Closed"];
+const CACHE_FILE = process.env.TIMELINE_CACHE ?? path.join(process.cwd(), ".timeline-cache.json");
+const RESCAN_AFTER_MS = 10_000;
+const ANSWER_WITHIN_MS = 8_000;
+const CHUNK_ATTEMPTS = 6;
+const RETRY_PAUSE_MS = 4_000;
+const SAVE_EVERY_CHUNKS = 10;
+const CATCH_UP_PAUSE_MS = 2_500;
 
 export type TimelineEntry = {
   block: number;
@@ -17,12 +26,39 @@ export type TimelineEntry = {
   says: string;
 };
 
-const client = createPublicClient({ chain: bscTestnet, transport: http(LOG_RPC, { timeout: 20_000, retryCount: 2 }) });
+type Stored = { escrow: string; scannedTo: number; entries: Record<string, TimelineEntry[]> };
+type Source = { client: PublicClient; span: bigint };
+
 const escrow = deployment.CalpixEscrow as `0x${string}`;
+const firstBlock = BigInt(deployment.CalpixEscrowBlock);
+
+function source(url: string, span: bigint): Source {
+  return {
+    client: createPublicClient({ chain: bscTestnet, transport: http(url, { timeout: 8_000, retryCount: 0 }) }),
+    span,
+  };
+}
+
+const sources: Source[] = [
+  ...(process.env.LOG_RPC_URL ? [source(process.env.LOG_RPC_URL, 10_000n)] : []),
+  source("https://bsc-testnet-rpc.publicnode.com", 10_000n),
+  source("https://bnb-testnet.api.onfinality.io/public", 3_000n),
+  source("https://97.rpc.thirdweb.com", 1_000n),
+];
+
+const headers = createPublicClient({
+  chain: bscTestnet,
+  transport: fallback(
+    ["https://bsc-testnet-rpc.publicnode.com", ...RPC_URLS].map((url) => http(url, { timeout: 8_000, retryCount: 1 })),
+  ),
+});
+
 const byId = new Map<string, TimelineEntry[]>();
 const blockTime = new Map<bigint, number>();
-let scannedTo = BigInt(deployment.CalpixEscrowBlock) - 1n;
-let running: Promise<void> | null = null;
+let scannedTo = firstBlock - 1n;
+let loaded: Promise<void> | null = null;
+let running: Promise<boolean> | null = null;
+let lastScan = 0;
 
 function describe(name: string, args: Record<string, unknown>) {
   const kind = CHECK_NAME[Number(args.kind ?? 0)]?.toLowerCase();
@@ -62,44 +98,113 @@ function describe(name: string, args: Record<string, unknown>) {
   }
 }
 
+function adopt(stored: Stored) {
+  if (stored.escrow.toLowerCase() !== escrow.toLowerCase()) return;
+  if (BigInt(stored.scannedTo) <= scannedTo) return;
+  byId.clear();
+  for (const [id, entries] of Object.entries(stored.entries)) byId.set(id, [...entries]);
+  scannedTo = BigInt(stored.scannedTo);
+}
+
+async function load() {
+  adopt(seed as Stored);
+  try {
+    adopt(JSON.parse(await readFile(CACHE_FILE, "utf8")) as Stored);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") console.error("timeline cache unreadable", error);
+  }
+}
+
+async function save() {
+  const stored: Stored = { escrow, scannedTo: Number(scannedTo), entries: Object.fromEntries(byId) };
+  try {
+    await writeFile(CACHE_FILE, JSON.stringify(stored));
+  } catch (error) {
+    console.error("timeline cache not written", error);
+  }
+}
+
 async function timeOf(block: bigint) {
   const known = blockTime.get(block);
   if (known) return known;
-  const b = await client.getBlock({ blockNumber: block });
+  const b = await headers.getBlock({ blockNumber: block });
   const t = Number(b.timestamp);
   blockTime.set(block, t);
   return t;
 }
 
-async function scan() {
-  const head = await client.getBlockNumber();
-  while (scannedTo < head) {
-    const from = scannedTo + 1n;
-    const to = from + CHUNK > head ? head : from + CHUNK;
-    const raw = await client.getLogs({ address: escrow, fromBlock: from, toBlock: to });
-    const logs = parseEventLogs({ abi: escrowAbi, logs: raw });
-    for (const log of logs) {
-      const args = log.args as Record<string, unknown>;
-      if (args.id === undefined) continue;
-      const key = String(args.id);
-      const list = byId.get(key) ?? [];
-      list.push({
+async function readChunk({ client, span }: Source, from: bigint, head: bigint) {
+  const to = from + span - 1n > head ? head : from + span - 1n;
+  const raw = await client.getLogs({ address: escrow, fromBlock: from, toBlock: to });
+  const logs = parseEventLogs({ abi: escrowAbi, logs: raw });
+  const found: { id: string; entry: TimelineEntry }[] = [];
+  for (const log of logs) {
+    const args = log.args as Record<string, unknown>;
+    if (args.id === undefined) continue;
+    found.push({
+      id: String(args.id),
+      entry: {
         block: Number(log.blockNumber),
         time: await timeOf(log.blockNumber),
         tx: log.transactionHash,
         event: log.eventName,
         says: describe(log.eventName, args),
-      });
-      byId.set(key, list);
+      },
+    });
+  }
+  return { to, found };
+}
+
+function pause(ms: number) {
+  return new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
+
+async function nextChunk(from: bigint, head: bigint) {
+  let failure: unknown;
+  for (let attempt = 1; attempt <= CHUNK_ATTEMPTS; attempt++) {
+    for (const candidate of sources) {
+      try {
+        return await readChunk(candidate, from, head);
+      } catch (error) {
+        failure = error;
+      }
     }
-    scannedTo = to;
+    await pause(RETRY_PAUSE_MS * attempt);
+  }
+  throw failure;
+}
+
+async function scan() {
+  try {
+    const head = await headers.getBlockNumber();
+    let chunks = 0;
+    while (scannedTo < head) {
+      const { to, found } = await nextChunk(scannedTo + 1n, head);
+      for (const { id, entry } of found) byId.set(id, [...(byId.get(id) ?? []), entry]);
+      scannedTo = to;
+      chunks += 1;
+      if (chunks % SAVE_EVERY_CHUNKS === 0) await save();
+      if (scannedTo < head) await pause(CATCH_UP_PAUSE_MS);
+    }
+    lastScan = Date.now();
+    await save();
+    return true;
+  } catch (error) {
+    console.error("timeline scan stopped at block", Number(scannedTo), error);
+    await save();
+    return false;
   }
 }
 
 export async function timeline(id: string) {
-  running ??= scan().finally(() => {
-    running = null;
-  });
-  await running;
-  return byId.get(id) ?? [];
+  loaded ??= load();
+  await loaded;
+  const fresh = Date.now() - lastScan < RESCAN_AFTER_MS;
+  if (!fresh) {
+    running ??= scan().finally(() => {
+      running = null;
+    });
+  }
+  const complete = fresh || (await Promise.race([running!, pause(ANSWER_WITHIN_MS).then(() => false)]));
+  return { entries: byId.get(id) ?? [], complete, scannedTo: Number(scannedTo) };
 }

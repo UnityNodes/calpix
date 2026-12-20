@@ -1,0 +1,448 @@
+{
+ "escrow": "0x7A1D15b90062042BBA65Cd64351216D27b7A8e26",
+ "scannedTo": 149545625,
+ "entries": {
+  "1": [
+   {
+    "block": 149379736,
+    "time": 1797680827,
+    "tx": "0x55053397f93ed4545aa06cac608f3504db06be26cb8eac47da3900d361927db3",
+    "event": "Opened",
+    "says": "Agreement opened. Parties and tokens are public; principal, fee and the three lines are ciphertexts."
+   },
+   {
+    "block": 149379736,
+    "time": 1797680827,
+    "tx": "0x55053397f93ed4545aa06cac608f3504db06be26cb8eac47da3900d361927db3",
+    "event": "AuditorProposed",
+    "says": "Lender proposed an auditor."
+   },
+   {
+    "block": 149379748,
+    "time": 1797680832,
+    "tx": "0x954d12b44d1e5080464e3c1a8bf50761aa4e0f09eb83038bc8f8fc6661c01ebe",
+    "event": "AuditorSet",
+    "says": "The auditor was set or removed."
+   },
+   {
+    "block": 149379748,
+    "time": 1797680832,
+    "tx": "0x954d12b44d1e5080464e3c1a8bf50761aa4e0f09eb83038bc8f8fc6661c01ebe",
+    "event": "Accepted",
+    "says": "Borrower accepted a hash of the exact terms."
+   },
+   {
+    "block": 149379789,
+    "time": 1797680851,
+    "tx": "0x4f9cb112b57ed2e48ebdd64b61c74953cdb1934447982801e7b5b4d10adaa991",
+    "event": "CollateralPosted",
+    "says": "Collateral posted. The amount is a ciphertext."
+   },
+   {
+    "block": 149379801,
+    "time": 1797680856,
+    "tx": "0xe2c1e0f216d9429a100623e26fb2a35165bd504edddf14540d8d7c9bef459f75",
+    "event": "Drawn",
+    "says": "Draw executed. Whether it paid the principal or zero is not visible."
+   },
+   {
+    "block": 149379838,
+    "time": 1797680873,
+    "tx": "0x3ae9360bf458c9fa341a856ca347f4938bb78f9c9abef0be04c96fabdc6c58fe",
+    "event": "CheckSealed",
+    "says": "A call check was computed. Its answer is readable by the two parties only."
+   },
+   {
+    "block": 149379897,
+    "time": 1797680899,
+    "tx": "0xa914c4d81b568600783df2bcfa2629382eaa93d48abcbff9a8c42e66c4e3d67f",
+    "event": "Repaid",
+    "says": "Repayment. The amount is a ciphertext."
+   },
+   {
+    "block": 149379908,
+    "time": 1797680904,
+    "tx": "0x6ec0b6328fb3edaf92b64de0673a863e6bbea6bee1aa57be49281013db966fa2",
+    "event": "CheckRequested",
+    "says": "Borrower asked to close. The bit 'debt is zero' is published."
+   },
+   {
+    "block": 149379925,
+    "time": 1797680912,
+    "tx": "0x6a66ac7ac73ee50878c91333567124c47288070ea49ab3d33897c124b8832020",
+    "event": "CheckSettled",
+    "says": "Zama's KMS signed the bit: yes. Status is now Closed."
+   }
+  ],
+  "2": [
+   {
+    "block": 149380015,
+    "time": 1797680952,
+    "tx": "0x913bf5fc3eaf87a678a2aec6ff9d326b20f30cd6fc88f75b7a31468bcb128e69",
+    "event": "Opened",
+    "says": "Agreement opened. Parties and tokens are public; principal, fee and the three lines are ciphertexts."
+   },
+   {
+    "block": 149380015,
+    "time": 1797680952,
+    "tx": "0x913bf5fc3eaf87a678a2aec6ff9d326b20f30cd6fc88f75b7a31468bcb128e69",
+    "event": "AuditorProposed",
+    "says": "Lender proposed an auditor."
+   },
+   {
+    "block": 149380027,
+    "time": 1797680958,
+    "tx": "0xb8125256203343c79c00eedc612926ff3041dc37ae9c6ec7be37afccc29aec49",
+    "event": "AuditorSet",
+    "says": "The auditor was set or removed."
+   },
+   {
+    "block": 149380027,
+    "time": 1797680958,
+    "tx": "0xb8125256203343c79c00eedc612926ff3041dc37ae9c6ec7be37afccc29aec49",
+    "event": "Accepted",
+    "says": "Borrower accepted a hash of the exact terms."
+   },
+   {
+    "block": 149380068,
+    "time": 1797680976,
+    "tx": "0xad0af21729e80348f0ea6b3dbdc48bbd23d1372bee7fa522455152bc5fe97829",
+    "event": "CollateralPosted",
+    "says": "Collateral posted. The amount is a ciphertext."
+   },
+   {
+    "block": 149380080,
+    "time": 1797680982,
+    "tx": "0x0700825c688ca8de810d1281503d00a80f652e493b5b37566b1f1d756e6daeae",
+    "event": "Drawn",
+    "says": "Draw executed. Whether it paid the principal or zero is not visible."
+   },
+   {
+    "block": 149380091,
+    "time": 1797680987,
+    "tx": "0x92bd82c53aaf9c98b0684bb924c5cdee8336f73b130320098fae5756ec93ff23",
+    "event": "CheckSealed",
+    "says": "A call check was computed. Its answer is readable by the two parties only."
+   },
+   {
+    "block": 149380135,
+    "time": 1797681006,
+    "tx": "0x390eec220c6bb710850e31303e79d85023b2b717b590449743885fb1f935bd53",
+    "event": "CheckSealed",
+    "says": "A call check was computed. Its answer is readable by the two parties only."
+   },
+   {
+    "block": 149380177,
+    "time": 1797681025,
+    "tx": "0xc3ace9f518bc99f0675d9df2f9194a543910bc7a839ddc06907d0ae114a113ed",
+    "event": "CollateralPosted",
+    "says": "Collateral posted. The amount is a ciphertext."
+   },
+   {
+    "block": 149380188,
+    "time": 1797681030,
+    "tx": "0xc43742ac3d04937131acefcffebcd9e37483b034844ca50538758ebe3a321216",
+    "event": "CheckRequested",
+    "says": "A party published the call bit, because the status has to move."
+   },
+   {
+    "block": 149380200,
+    "time": 1797681036,
+    "tx": "0x301ce43a4e3b81f7c305de35e2164348b96c38a8fac56cb62380d300e9ed12d3",
+    "event": "CollateralPosted",
+    "says": "Collateral posted. The amount is a ciphertext."
+   },
+   {
+    "block": 149380217,
+    "time": 1797681043,
+    "tx": "0xe43f37c595b18550aeca1f5b1a38678e022d534e377132c0b84c4cce6a0eff5e",
+    "event": "CheckSettled",
+    "says": "Zama's KMS signed the bit: yes. Status is now MarginCall."
+   },
+   {
+    "block": 149380259,
+    "time": 1797681062,
+    "tx": "0xbc6bee58ad5625c42a818a8146dacfc4e463fd3729dd9a5ddca9fee5f319af69",
+    "event": "CollateralPosted",
+    "says": "Collateral posted. The amount is a ciphertext."
+   },
+   {
+    "block": 149380270,
+    "time": 1797681067,
+    "tx": "0xbf21dcf70f6e5a4c87d19ade7b8afca7e2c6ee23489c4a6419e3717a4bace231",
+    "event": "CheckSealed",
+    "says": "A call check was computed. Its answer is readable by the two parties only."
+   },
+   {
+    "block": 149380298,
+    "time": 1797681080,
+    "tx": "0xccf111197f7f81ef266335e06b5bd7333517e423cdced3e7828100bc40480aba",
+    "event": "CheckRequested",
+    "says": "A party published the call bit, because the status has to move."
+   },
+   {
+    "block": 149380315,
+    "time": 1797681087,
+    "tx": "0xfb98fde2053712c829143eea71608348d1d42ee64f3df71d9ed6fc4f4a53fecc",
+    "event": "CheckSettled",
+    "says": "Zama's KMS signed the bit: no. Status is now Active."
+   },
+   {
+    "block": 149380337,
+    "time": 1797681097,
+    "tx": "0x566490079e2561b04b0726c90874e8b8eb7f9b32ade6cbf1d343ade2d077f388",
+    "event": "CheckSealed",
+    "says": "A call check was computed. Its answer is readable by the two parties only."
+   },
+   {
+    "block": 149380360,
+    "time": 1797681108,
+    "tx": "0x0a2797a72c3c62d7e9501288f053415536751f9c665cd95fa752e1302e314b78",
+    "event": "CheckRequested",
+    "says": "A party published the call bit, because the status has to move."
+   },
+   {
+    "block": 149380376,
+    "time": 1797681115,
+    "tx": "0x0bb83f39ea3a3bb3d53b4ac7d799ddbc488eef7ed25532292d88dafe7c3d0d29",
+    "event": "CheckSettled",
+    "says": "Zama's KMS signed the bit: yes. Status is now MarginCall."
+   },
+   {
+    "block": 149380680,
+    "time": 1797681252,
+    "tx": "0xe083f2b305aa0100b0dcbefe4cba1910f41d4959daefe4b6cad6480e7bb9a21d",
+    "event": "CheckSealed",
+    "says": "A call check was computed. Its answer is readable by the two parties only."
+   },
+   {
+    "block": 149380703,
+    "time": 1797681262,
+    "tx": "0x50a8cc0ee6e8e1023f05a8b3e89c6c6e95597c20de5b4052b73c15a0607d5755",
+    "event": "CheckRequested",
+    "says": "A party published the call bit, because the status has to move."
+   },
+   {
+    "block": 149380719,
+    "time": 1797681269,
+    "tx": "0xd412470c92545de9a37bea248a2784330c5decae1d599cad3c3b91cc52e40d98",
+    "event": "CheckSettled",
+    "says": "Zama's KMS signed the bit: yes. Status is now Liquidatable."
+   },
+   {
+    "block": 149380731,
+    "time": 1797681275,
+    "tx": "0xf1cf7b119ad57d7810649fcf6f1a9167275b1d99cd588a53bfaf7bb4f05009b9",
+    "event": "CheckRequested",
+    "says": "Lender started the seizure. The bit 'still short' is published."
+   },
+   {
+    "block": 149380763,
+    "time": 1797681289,
+    "tx": "0x40a931ee15befa9d608ad49c67948a6b96f6ea6fd53f99d65e81849d868295e7",
+    "event": "CheckSettled",
+    "says": "Zama's KMS signed the bit: yes. Status is now Liquidated."
+   }
+  ],
+  "3": [
+   {
+    "block": 149382094,
+    "time": 1797681889,
+    "tx": "0xcaa091afb692a5d4cdede7051115e2243e1170ef2ddecc67ba9822655bf9d333",
+    "event": "Opened",
+    "says": "Agreement opened. Parties and tokens are public; principal, fee and the three lines are ciphertexts."
+   },
+   {
+    "block": 149382094,
+    "time": 1797681889,
+    "tx": "0xcaa091afb692a5d4cdede7051115e2243e1170ef2ddecc67ba9822655bf9d333",
+    "event": "AuditorProposed",
+    "says": "Lender proposed an auditor."
+   },
+   {
+    "block": 149382113,
+    "time": 1797681898,
+    "tx": "0x64c311f709db156c5984ef90dc0eff729edf2965e53661dfa919052785658f9a",
+    "event": "AuditorSet",
+    "says": "The auditor was set or removed."
+   },
+   {
+    "block": 149382113,
+    "time": 1797681898,
+    "tx": "0x64c311f709db156c5984ef90dc0eff729edf2965e53661dfa919052785658f9a",
+    "event": "Accepted",
+    "says": "Borrower accepted a hash of the exact terms."
+   },
+   {
+    "block": 149382157,
+    "time": 1797681918,
+    "tx": "0xb5eb7f9800e7a71c9c8b7df838060e1deed10064ae7866ee6e1fa3e9880642ef",
+    "event": "CollateralPosted",
+    "says": "Collateral posted. The amount is a ciphertext."
+   },
+   {
+    "block": 149382166,
+    "time": 1797681922,
+    "tx": "0x8bec42aa9c0ab44fab4dfa4cbcb5d01ecbd3586ecea637a66f7c334b1f541d01",
+    "event": "Drawn",
+    "says": "Draw executed. Whether it paid the principal or zero is not visible."
+   },
+   {
+    "block": 149382217,
+    "time": 1797681945,
+    "tx": "0x882823caa4eac7f422d7cfe95e949e02e2292a1880e24ad0762cf4e367ee8578",
+    "event": "CheckSealed",
+    "says": "A call check was computed. Its answer is readable by the two parties only."
+   },
+   {
+    "block": 149382251,
+    "time": 1797681960,
+    "tx": "0x639bd1e962f8a50681de860ce36f0b1960194af6a8f89a38f5243936906a209a",
+    "event": "CheckSealed",
+    "says": "A call check was computed. Its answer is readable by the two parties only."
+   },
+   {
+    "block": 149382278,
+    "time": 1797681972,
+    "tx": "0x932d53534f38965d3fb489fa276d0478dbb7bb8840d2ee4054aed754c683d333",
+    "event": "CheckRequested",
+    "says": "A party published the call bit, because the status has to move."
+   },
+   {
+    "block": 149382290,
+    "time": 1797681978,
+    "tx": "0x9e5d4e865454aac8347f7418cc92697c4f6bdfa841c3112b0292d5ea4f98d4f8",
+    "event": "CheckSettled",
+    "says": "Zama's KMS signed the bit: yes. Status is now MarginCall."
+   },
+   {
+    "block": 149382325,
+    "time": 1797681993,
+    "tx": "0x5290122cacb4b516200e306b376f8eff6c583f36359fe387b1206bbd1b2e317d",
+    "event": "CollateralPosted",
+    "says": "Collateral posted. The amount is a ciphertext."
+   },
+   {
+    "block": 149382333,
+    "time": 1797681997,
+    "tx": "0x71f6c114568328e47d7f15a0a58543125a1a2cc23e4309873d8b0ce817b359fa",
+    "event": "CheckSealed",
+    "says": "A call check was computed. Its answer is readable by the two parties only."
+   },
+   {
+    "block": 149382360,
+    "time": 1797682009,
+    "tx": "0x70df65da61fa172ebfe59a79bd40872febeb51de1ebfa3aafb3f19f8900f2435",
+    "event": "CheckRequested",
+    "says": "A party published the call bit, because the status has to move."
+   },
+   {
+    "block": 149382372,
+    "time": 1797682014,
+    "tx": "0x919bb3f453b9d0f93270c29075ce81c2519e39b408477877424d5c64d4521686",
+    "event": "CheckSettled",
+    "says": "Zama's KMS signed the bit: no. Status is now Active."
+   },
+   {
+    "block": 149382558,
+    "time": 1797682098,
+    "tx": "0xd55566b808119225426096177b583876528fe5f43a98b2889de7210c90714173",
+    "event": "Repaid",
+    "says": "Repayment. The amount is a ciphertext."
+   },
+   {
+    "block": 149382565,
+    "time": 1797682101,
+    "tx": "0xe5a0e9e8c07a2ea02d33b0f3c73bec2c28262e6baff1720d6e81d278e50b3aef",
+    "event": "CheckRequested",
+    "says": "Borrower asked to close. The bit 'debt is zero' is published."
+   },
+   {
+    "block": 149382583,
+    "time": 1797682109,
+    "tx": "0xc053a38da584fb6b4bd9567bcb975d3889ab8363b3f9776fe99218d848303fdf",
+    "event": "CheckSettled",
+    "says": "Zama's KMS signed the bit: yes. Status is now Closed."
+   }
+  ],
+  "4": [
+   {
+    "block": 149382622,
+    "time": 1797682127,
+    "tx": "0x01dc6fd42261b1d043194aa466d3ab0167a16598108a44fe818bf787784d70d2",
+    "event": "Opened",
+    "says": "Agreement opened. Parties and tokens are public; principal, fee and the three lines are ciphertexts."
+   },
+   {
+    "block": 149382622,
+    "time": 1797682127,
+    "tx": "0x01dc6fd42261b1d043194aa466d3ab0167a16598108a44fe818bf787784d70d2",
+    "event": "AuditorProposed",
+    "says": "Lender proposed an auditor."
+   },
+   {
+    "block": 149382638,
+    "time": 1797682134,
+    "tx": "0x0fb3b280a1e4590a7197a0e7fa1acd62a26de36cbf4e334401ebae325250db59",
+    "event": "AuditorSet",
+    "says": "The auditor was set or removed."
+   },
+   {
+    "block": 149382638,
+    "time": 1797682134,
+    "tx": "0x0fb3b280a1e4590a7197a0e7fa1acd62a26de36cbf4e334401ebae325250db59",
+    "event": "Accepted",
+    "says": "Borrower accepted a hash of the exact terms."
+   },
+   {
+    "block": 149382675,
+    "time": 1797682151,
+    "tx": "0xbae144a8a67b6dd43202f6d43a956e9110ac1d97e7266183294f87564b7a5085",
+    "event": "CollateralPosted",
+    "says": "Collateral posted. The amount is a ciphertext."
+   },
+   {
+    "block": 149382682,
+    "time": 1797682154,
+    "tx": "0xe6ce706f92383da71d3c4bd1d4d7f48e21eb724b8128ce881f586699f11d5423",
+    "event": "Drawn",
+    "says": "Draw executed. Whether it paid the principal or zero is not visible."
+   },
+   {
+    "block": 149382698,
+    "time": 1797682161,
+    "tx": "0xd42c6f82de8d11be09c69c8a04da1a7ef8e84a123dcfaf929f90eeed60779954",
+    "event": "CheckSealed",
+    "says": "A liquidation check was computed. Its answer is readable by the two parties only."
+   },
+   {
+    "block": 149382725,
+    "time": 1797682173,
+    "tx": "0x665d13b8858b2c55223bae27f48bbe2638a3cf5e48b45ce14f54356c3db76a01",
+    "event": "CheckRequested",
+    "says": "A party published the liquidation bit, because the status has to move."
+   },
+   {
+    "block": 149382737,
+    "time": 1797682179,
+    "tx": "0xe94fa2a22fb832a0580d2116df0aa6aa72a0b3f9b56db2ac41a7807aef09c5ea",
+    "event": "CheckSettled",
+    "says": "Zama's KMS signed the bit: yes. Status is now Liquidatable."
+   },
+   {
+    "block": 149382750,
+    "time": 1797682185,
+    "tx": "0x41ba1b2d38b67cae565e7457f88934a98f6336e5b6e531bd94da6c990e44d6fa",
+    "event": "CheckRequested",
+    "says": "Lender started the seizure. The bit 'still short' is published."
+   },
+   {
+    "block": 149382779,
+    "time": 1797682198,
+    "tx": "0xa26e89a792514384fa080ccbbea75277883608da09efc92d62c64856bddd4917",
+    "event": "CheckSettled",
+    "says": "Zama's KMS signed the bit: yes. Status is now Liquidated."
+   }
+  ]
+ }
+}
