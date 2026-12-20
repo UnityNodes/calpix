@@ -1,0 +1,58 @@
+`createInstance` is deprecated. Use the `@zama-fhe/sdk` package instead.
+10:00:32 demo price → $600          0x9c75380f4b4b466c55d5fd6321edef8cbf01f7f206ad2b5b03a17e10233f958e gas 37862
+10:00:33 gas for the second lender  0xbcfd9869854f1364bd14dd24edb05f8cc022b6220ee7758ccbe1e115871e03fb gas 21000
+10:00:41 second lender mint USDCMock 0x9b8200416de32fe6956813b9f9fed344d8c2d41d824fb1a9f5126d5e619de3bf gas 52575
+10:00:47 second lender approve      0xc21d789b8d9fcc28fb504d5b22c3873c2a98a565ac330aff76feafcb619e3404 gas 46892
+10:00:52 second lender wrap → cUSDC 0xc3330889be90312bc7e33d1b53280a6004c8c58286c565ac3b8002dea609c0ef gas 374961
+10:00:57 operator lender cUSDC      0x25473bf75a24f5d575ae98267201e1bb7d1ffe61359482ae44c7c19c2be487f1 gas 34110
+10:01:03 operator second lender cUSDC 0x7c9a9341330ff65e400c577d14374bb8a52acf311b87e7414e424fc4901b499f gas 51210
+10:01:08 operator borrower cUSDC    0xfec8a7854f1686f5304147efc80bf279c107e727dedd3062a24f1d2ee69056a0 gas 34110
+10:01:13 operator borrower cWBNB    0x92bb895fa151176f8d784552e2fc9e8662053f644ef2125d95ea85c35e5a999f gas 29276
+10:01:16 borrower's total before the run: 0
+10:01:35 open lender A, total cap $8 0xf0724c726bd5cffa9083d20ddc632856e04454b08fb9982b6407a366586d00bc gas 1496601
+10:01:41 accept (bound to terms hash) 0x0cc78427c211505b5f072e121ee495b7bcf7b1f84240926a7cc336708767134c gas 57434
+10:01:59 postCollateral             0x0e83f5d4615e9bff35694af48386e688fdc0b23fd41c141a0f71b020dc054f18 gas 708388
+10:02:05 draw                       0xa1239cc579d840d7896f9b1cd3fb6c81fcdeb3db02bf972b67f3124ea784b2fc gas 938947
+10:02:14 agreement #3 (lender A, total cap $8): borrower sees debt 5000000, status Active
+10:02:19 requestCheck(Call)         0x071aa740c46cd2d30e01784073de7044cc42ac82a290950a489e08b2a50cc9b5 gas 416182
+10:02:24 sealed bit = false, read by 0x750a2A only (4481 ms)
+10:02:24 nothing to act on, the bit stays sealed and status stays Active
+10:02:24 lender A's first check says short = false, status Active
+10:02:43 open lender B, no cap      0x2696509af2b34763bdfced61ff516082614c565011c033798e6ef87436346143 gas 1496601
+10:02:49 accept (bound to terms hash) 0x10efa1ac56ffb147678a230094a68c523001bf2dcecad99a13d8c44925e36f49 gas 57434
+10:03:08 postCollateral             0x911c6862d9d1ea3840bb872dcf2b39d53fe7e5064d1b905ae4d994587bbabeff gas 708352
+10:03:13 draw                       0x2f6a4c7095580b8c6de9d72ab73d059b9f89d3b5c4649d4dc3197ce1df965f01 gas 938947
+10:03:22 agreement #4 (lender B, no cap): borrower sees debt 5000000, status Active
+10:03:26 borrower sees total borrowing 10000000; lender A cannot read it: true; lender B cannot: true
+10:03:31 requestCheck(Call)         0xd0290e210b4f392d8202e3906667b7c6617dffbfb0b6ab69eec606df8001aa16 gas 382053
+10:03:38 sealed bit = true, read by 0x750a2A only (6536 ms)
+10:03:44 publish                    0x7aa36fda9c6bd515f117ce59fc26e589aa12190e2d93054f3586251585f52f8f gas 110111
+10:03:46 public bit = true (2298 ms via relayer)
+10:03:51 settle                     0xa6feefd2cf76d27d6060ce2520e6b3f90375ffb806cc6104c171b332bf97b7d6 gas 382631
+10:03:51 lender A's check after the second loan says short = true, status MarginCall
+10:04:10 open lender A again, total cap $8 0xb96b38a296e05ff26ac3989c8f09071225478f1bbfd11fdf05bde9cab6e04848 gas 1496589
+10:04:16 accept (bound to terms hash) 0xe7585756df09d25bf8882b8f7c9d140c839a038d284ab661f7284ab1f60d3269 gas 57434
+10:04:34 postCollateral             0x53f41265d827ab063571fb40f63a1449359d1f5446c9a02423b20c0d71341e7d gas 708400
+10:04:40 draw                       0x2ff28b1821ed6178395c95b5ecff6cf532ba65fcf074463d4d55cea10401e5b6 gas 938947
+10:04:49 agreement #5 (lender A again, total cap $8): borrower sees debt 0, status Active
+10:04:49 a third loan under the same cap paid 0
+10:05:08 repay $3 to lender B       0x279bd5ecfb752c6339c2da6977178af19c97d0e8f5d66cadb127e1a9815dd02d gas 817650
+10:05:13 requestCheck(Call)         0x417cb0e93caec8c35639e47c02e921c06ea4924e1def7bd551c6f8983ff38c91 gas 416331
+10:05:20 sealed bit = false, read by 0x56D9e1 only (6521 ms)
+10:05:26 publish                    0xf73f99115ed4aa24b58540218b2a6df5aeda4a970853fee1e7ac9628100227a4 gas 112260
+10:05:28 public bit = false (2287 ms via relayer)
+10:05:33 settle                     0x7f96853e8ce35d11910c22aa893bed83772b1cb1451286214a3f86fb512d7448 gas 380157
+10:05:36 check after repaying lender B says short = false, status Active; total now 7000000
+10:05:55 repay #3                   0xe511c279c1c2a0973ac1484b551a53933849c75baac5e5f3d9325b3ee1766b43 gas 817662
+10:06:00 requestCheck(Close)        0xcc4b05d4e20f11d98d8b0ce12fa06d6d55478633a48a091ea491fd3045355508 gas 201511
+10:06:03 public bit = true (2344 ms via relayer)
+10:06:08 settleClose                0x13082fd87d86de8eac63261a875e85500eb9bb5d5408cf02324503c6356fddd5 gas 856611
+10:06:27 repay #4                   0xa3f962ec09279e4988b20a0c37c0387bfd1376d3e987ca24b0e7442a26211d86 gas 817662
+10:06:32 requestCheck(Close)        0xdbb8a85268094536b812db10e5654148abd1018cbb54cb6a65d0a08983ef4dae gas 201511
+10:06:35 public bit = true (2325 ms via relayer)
+10:06:40 settleClose                0x38c3100e893f4c6d3607d8622b386fdeef84376f714ee70ff4bd18aec374121b gas 856623
+10:06:45 requestCheck(Close)        0xba624fd4b2b49a3085643344e31285065823bcfe6227163589390bc2f50dc112 gas 201511
+10:06:48 public bit = true (2330 ms via relayer)
+10:06:53 settleClose                0x55bfbb0ff13b646fe522d0694535f0d54466ab95e6531fc6dc45ba5c82532358 gas 856611
+10:06:56 closed: #3 Closed, #4 Closed, #5 Closed; total at the end 0
+10:06:56 COVENANT E2E OK

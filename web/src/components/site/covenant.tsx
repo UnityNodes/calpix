@@ -31,10 +31,10 @@ export function Covenant() {
 
         <ol className="mt-14 border-t border-crease">
           {COVENANT.steps.map((step, i) => (
-            <li key={step.title} className="grid gap-4 border-b border-crease py-7 md:grid-cols-[5rem_14rem_1fr_1fr] md:gap-8">
+            <li key={step.title} className="grid gap-4 border-b border-crease py-7 md:grid-cols-[5rem_17rem_1fr_1fr] md:gap-8">
               <span className="font-display text-4xl leading-none font-extrabold text-crease">0{i + 1}</span>
               <div>
-                <h3 className={`font-display text-xl leading-none font-bold uppercase ${step.alert ? "text-coral" : "text-peach"}`}>
+                <h3 className={`font-display text-base leading-tight font-bold uppercase ${step.alert ? "text-coral" : "text-peach"}`}>
                   {step.title}
                 </h3>
                 <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1">

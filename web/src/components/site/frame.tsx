@@ -8,7 +8,7 @@ import { MATRIX, ROLES } from "@/lib/proof";
 const BUYERS = [
   {
     who: "Credit desks",
-    what: "Lend stablecoins against BTC or BNB on negotiated terms, and today keep the margin rules in a spreadsheet and a chat.",
+    what: "Lend stablecoins against BTC or BNB on negotiated terms, and today keep the margin rules in a spreadsheet and a chat. They can also cap what the borrower owes to all lenders together, and learn only whether the cap holds.",
   },
   {
     who: "Market makers",
