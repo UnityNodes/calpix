@@ -138,6 +138,7 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
 
   if (sealedLive) {
     const line = a.pending.kind === "Liquidation" ? "liquidation line" : "call line";
+    const capNote = a.pending.kind === "Call" ? ", or over the cap on total borrowing" : "";
     blocks.push(
       <div key="sealed" className="grid gap-2 border border-crease p-3">
         <p className="text-sm text-paper/80">
@@ -150,7 +151,7 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
         ) : (
           <>
             <p className={`font-mono text-[13px] ${myBit ? "text-coral" : "text-tide"}`}>
-              {myBit ? `below the ${line}` : `covered at the ${line}`}
+              {myBit ? `below the ${line}${capNote}` : `covered at the ${line}`}
             </p>
             <p className="text-xs text-dim">
               {actionable
