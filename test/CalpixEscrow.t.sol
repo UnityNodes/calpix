@@ -1016,6 +1016,7 @@ contract CalpixEscrowTest is TestFhevm {
     function _probe(uint256 id, bool publishEach) internal returns (uint256 lo, uint256 hi) {
         hi = type(uint256).max;
         for (uint256 price = 700e8; price >= 400e8; price -= 10e8) {
+            if (!publishEach) vm.warp(block.timestamp + escrow.CHECK_WINDOW() / escrow.CHECKS_PER_HOUR());
             feed.set(int256(price));
             vm.prank(lender.addr);
             escrow.requestCheck(id, CalpixEscrow.Check.Call);
@@ -1293,5 +1294,52 @@ contract CalpixEscrowTest is TestFhevm {
         vm.prank(secondLender.addr);
         vm.expectRevert(CalpixEscrow.WrongStatus.selector);
         escrow.requestCheck(probe, CalpixEscrow.Check.Call);
+    }
+
+    function _spendBudget(uint256 id, Account memory who, uint256 n) internal {
+        for (uint256 i = 0; i < n; i++) {
+            vm.prank(who.addr);
+            escrow.requestCheck(id, CalpixEscrow.Check.Call);
+        }
+    }
+
+    function test_budget_aSeventhCheckInAnHourIsRefused() public {
+        uint256 id = _active(30 * BNB);
+        _spendBudget(id, lender, escrow.CHECKS_PER_HOUR());
+        (uint256 left,) = escrow.checksLeft(id, lender.addr);
+        assertEq(left, 0);
+        vm.prank(lender.addr);
+        vm.expectRevert(CalpixEscrow.CheckLimit.selector);
+        escrow.requestCheck(id, CalpixEscrow.Check.Call);
+    }
+
+    function test_budget_theBorrowerKeepsItsOwnChecksToCure() public {
+        uint256 id = _active(30 * BNB);
+        _spendBudget(id, lender, escrow.CHECKS_PER_HOUR());
+        vm.warp(block.timestamp + escrow.CHECK_HOLD() + 1);
+        vm.prank(borrower.addr);
+        escrow.requestCheck(id, CalpixEscrow.Check.Call);
+        (uint256 left,) = escrow.checksLeft(id, borrower.addr);
+        assertEq(left, escrow.CHECKS_PER_HOUR() - 1);
+    }
+
+    function test_budget_refillsAfterTheWindow() public {
+        uint256 id = _active(30 * BNB);
+        _spendBudget(id, lender, escrow.CHECKS_PER_HOUR());
+        vm.warp(block.timestamp + escrow.CHECK_WINDOW());
+        feed.set(600e8);
+        (uint256 left, uint64 resetsAt) = escrow.checksLeft(id, lender.addr);
+        assertEq(left, escrow.CHECKS_PER_HOUR());
+        assertEq(resetsAt, 0);
+        vm.prank(lender.addr);
+        escrow.requestCheck(id, CalpixEscrow.Check.Call);
+    }
+
+    function test_budget_isPerAgreement() public {
+        uint256 first = _active(30 * BNB);
+        uint256 second = _active(30 * BNB);
+        _spendBudget(first, lender, escrow.CHECKS_PER_HOUR());
+        vm.prank(lender.addr);
+        escrow.requestCheck(second, CalpixEscrow.Check.Call);
     }
 }

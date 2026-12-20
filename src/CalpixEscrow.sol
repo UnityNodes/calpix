@@ -25,6 +25,11 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         Seize
     }
 
+    struct CheckBudget {
+        uint64 windowStart;
+        uint8 used;
+    }
+
     struct OpenParams {
         address borrower;
         address auditor;
@@ -103,6 +108,8 @@ contract CalpixEscrow is ZamaMultiChainConfig {
     uint256 public constant REQUEST_TTL = 1 hours;
     uint256 public constant SEAL_TTL = 15 minutes;
     uint256 public constant CHECK_HOLD = 5 minutes;
+    uint256 public constant CHECKS_PER_HOUR = 6;
+    uint256 public constant CHECK_WINDOW = 1 hours;
     uint64 public constant MAX_PRINCIPAL = 1 << 62;
     uint256 public constant DEBT_PRICE_SCALE = 1e8;
     uint256 public constant MAX_PRICE_AGE = 1 days;
@@ -112,6 +119,7 @@ contract CalpixEscrow is ZamaMultiChainConfig {
 
     mapping(uint256 => Agreement) private _agreements;
     mapping(address borrower => mapping(address debtToken => euint128)) private _owed;
+    mapping(uint256 id => mapping(address requester => CheckBudget)) private _budget;
 
     event Opened(
         uint256 indexed id, address indexed lender, address indexed borrower, address collateralToken, address debtToken
@@ -145,6 +153,7 @@ contract CalpixEscrow is ZamaMultiChainConfig {
     error InvalidPrice();
     error UnknownAgreement();
     error TermsChanged();
+    error CheckLimit();
 
     function open(
         OpenParams calldata p,
@@ -301,6 +310,7 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         if (kind == Check.Close) return _requestClose(id, a);
         if (msg.sender != a.terms.lender && msg.sender != a.terms.borrower) revert NotParty();
         _requireSlotFree(a);
+        _spendCheck(id);
 
         ebool result;
         if (kind == Check.Call) {
@@ -433,6 +443,12 @@ contract CalpixEscrow is ZamaMultiChainConfig {
 
     function auditorOf(uint256 id) external view returns (Auditor memory) {
         return _agreements[id].auditor;
+    }
+
+    function checksLeft(uint256 id, address requester) external view returns (uint256 left, uint64 resetsAt) {
+        CheckBudget storage b = _budget[id][requester];
+        if (block.timestamp >= b.windowStart + CHECK_WINDOW) return (CHECKS_PER_HOUR, 0);
+        return (CHECKS_PER_HOUR - b.used, uint64(b.windowStart + CHECK_WINDOW));
     }
 
     function pendingOf(uint256 id) external view returns (Check kind, uint64 requestedAt, uint64 publishedAt) {
@@ -698,6 +714,16 @@ contract CalpixEscrow is ZamaMultiChainConfig {
     function _requireNoLiveSeize(Agreement storage a) private view {
         Pending storage p = a.pending;
         if (p.kind == Check.Seize && block.timestamp <= p.publishedAt + REQUEST_TTL) revert CheckPending();
+    }
+
+    function _spendCheck(uint256 id) private {
+        CheckBudget storage b = _budget[id][msg.sender];
+        if (block.timestamp >= b.windowStart + CHECK_WINDOW) {
+            b.windowStart = uint64(block.timestamp);
+            b.used = 0;
+        }
+        if (b.used >= CHECKS_PER_HOUR) revert CheckLimit();
+        b.used += 1;
     }
 
     function _requireSlotFree(Agreement storage a) private view {

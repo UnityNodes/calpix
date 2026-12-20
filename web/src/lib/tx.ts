@@ -11,6 +11,8 @@ const FRIENDLY: Record<string, string> = {
   NotAccepted: "The borrower has not accepted the terms yet.",
   WrongStatus: "The agreement is not in a state that allows this.",
   CheckPending: "A check is already waiting to be settled.",
+  CheckLimit:
+    "You have used all your checks on this agreement for this hour. The limit keeps anyone from narrowing the hidden numbers by checking again and again.",
   NoPendingCheck: "There is no check to settle.",
   RequestExpired: "The check is older than an hour. Request a new one.",
   StalePrice: "The price feed is older than a day.",
@@ -21,13 +23,16 @@ const FRIENDLY: Record<string, string> = {
 
 export function explain(error: unknown) {
   if (error instanceof BaseError) {
-    const revert = error.walk((e) => e instanceof ContractFunctionRevertedError);
+    const revert = error.walk(
+      (e) => e instanceof ContractFunctionRevertedError,
+    );
     if (revert instanceof ContractFunctionRevertedError) {
       const name = revert.data?.errorName;
       if (name && FRIENDLY[name]) return FRIENDLY[name];
       if (name) return name;
     }
-    if (error.shortMessage.toLowerCase().includes("user rejected")) return "You rejected the request in your wallet.";
+    if (error.shortMessage.toLowerCase().includes("user rejected"))
+      return "You rejected the request in your wallet.";
     return error.shortMessage;
   }
   return error instanceof Error ? error.message : String(error);

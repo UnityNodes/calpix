@@ -10,7 +10,7 @@ A lender can also cap what the borrower owes to all Calpix lenders together. It 
 
 - App: https://calpix.unitynodes.com/app
 - Site: https://calpix.unitynodes.com
-- Contract on BSC testnet: [`0x80b780C5964e282Cf39db2Ede3c3D5c453f1B074`](https://testnet.bscscan.com/address/0x80b780C5964e282Cf39db2Ede3c3D5c453f1B074)
+- Contract on BSC testnet: [`0x78Cc260a0376A983c69BA6Eb30208c226ad7f699`](https://testnet.bscscan.com/address/0x78Cc260a0376A983c69BA6Eb30208c226ad7f699)
 - Privacy model and threats: [PRIVACY.md](./PRIVACY.md)
 
 ## Judge's path, two minutes, no wallet
@@ -28,7 +28,7 @@ A lender can also cap what the borrower owes to all Calpix lenders together. It 
 |---|---|
 | Use case | [Who it is for](#who-it-is-for), [Why this needs FHE](#why-this-needs-fhe), [A cap on total borrowing](#a-cap-on-total-borrowing): a check across lenders that no custodian can run |
 | Confidentiality design | [PRIVACY.md](./PRIVACY.md): 14 threats, each with a test; `test_probe_publishedBitsBracketTheCallPrice` against `test_probe_sealedBitsLeaveTheCallPriceUnknown` |
-| Functionality | 84 tests in CI; five agreements run end to end on BSC testnet through Zama's relayer and KMS, logs in [`deployments/`](./deployments) |
+| Functionality | 88 tests in CI; five agreements run end to end on BSC testnet through Zama's relayer and KMS, logs in [`deployments/`](./deployments) |
 | UX | [calpix.unitynodes.com/app](https://calpix.unitynodes.com/app); agreement pages readable without a wallet, with a public timeline |
 | Mainnet readiness | [Path to mainnet](#path-to-mainnet), [Cost](#cost), [Known limits](#known-limits), [`docs/slither.txt`](./docs/slither.txt), [SECURITY.md](./SECURITY.md) |
 
@@ -105,42 +105,44 @@ It would only have caught loans held in the same contract; 3AC borrowed off chai
 
 If every check published its bit, anyone could line up the bits against the public price and find the liquidation price. The test `test_probe_publishedBitsBracketTheCallPrice` does exactly that: 31 published checks between $700 and $400 pin the call price to within $10. With sealed checks, `test_probe_sealedBitsLeaveTheCallPriceUnknown` runs the same 31 checks and learns nothing, and `test_sealedCheck_publicTranscriptIsTheSameWhetherCoveredOrShort` shows that the events of a sealed check look the same whether the loan is covered or short.
 
+Checks are also rationed: each party gets six per agreement per hour, so neither side can run a fast series of private checks to narrow the other's numbers, such as the borrower's loans elsewhere under a cap. The borrower's budget is separate from the lender's, so the borrower can always check to cure.
+
 What still leaks is the moment the status moves: when a margin call opens, the world learns the loan was under its call line at that price. That is the one bit the contract needs to enforce anything. Several moves on an unchanged book narrow the call price; the sizes stay hidden. The details are in [PRIVACY.md](./PRIVACY.md).
 
 ## Live on BSC testnet
 
 | Contract | Address |
 |---|---|
-| CalpixEscrow | [`0x80b780C5964e282Cf39db2Ede3c3D5c453f1B074`](https://testnet.bscscan.com/address/0x80b780C5964e282Cf39db2Ede3c3D5c453f1B074) |
+| CalpixEscrow | [`0x78Cc260a0376A983c69BA6Eb30208c226ad7f699`](https://testnet.bscscan.com/address/0x78Cc260a0376A983c69BA6Eb30208c226ad7f699) |
 | ConfidentialWBNB (cWBNB, ERC-7984 wrapper over WBNB) | [`0x3E20Aa224A3d17317B5D81f669CA7387D2fb4730`](https://testnet.bscscan.com/address/0x3E20Aa224A3d17317B5D81f669CA7387D2fb4730) |
 | Zama cUSDCMock, the debt token | [`0xbD875FBC6048461f703691793049Da082CeF9e78`](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) |
 | Chainlink BNB/USD | [`0x2514895c72f50D8bd4B4F9b1110F0D6bD2c97526`](https://testnet.bscscan.com/address/0x2514895c72f50D8bd4B4F9b1110F0D6bD2c97526) |
 | DemoFeeds, gives each user a price feed they own, for the demo | [`0x1a162E281d63c00e1dD6E96EF7B0Bd860680c55B`](https://testnet.bscscan.com/address/0x1a162E281d63c00e1dD6E96EF7B0Bd860680c55B) |
 
-The source of both contracts is verified on Sourcify: [CalpixEscrow](https://repo.sourcify.dev/97/0x80b780C5964e282Cf39db2Ede3c3D5c453f1B074), [DemoFeeds](https://repo.sourcify.dev/97/0x1a162E281d63c00e1dD6E96EF7B0Bd860680c55B).
+The source of both contracts is verified on Sourcify: [CalpixEscrow](https://repo.sourcify.dev/97/0x78Cc260a0376A983c69BA6Eb30208c226ad7f699), [DemoFeeds](https://repo.sourcify.dev/97/0x1a162E281d63c00e1dD6E96EF7B0Bd860680c55B).
 
-The agreements below ran through the real Zama relayer and KMS on 2026-12-20. Full logs: [`deployments/e2e-bsc-testnet-2026-12-20-v4.log`](./deployments/e2e-bsc-testnet-2026-12-20-v4.log), [`deployments/e2e-liquidation-bsc-testnet-2026-12-20-v4.log`](./deployments/e2e-liquidation-bsc-testnet-2026-12-20-v4.log), [`deployments/e2e-covenant-bsc-testnet-2026-12-20-v4.log`](./deployments/e2e-covenant-bsc-testnet-2026-12-20-v4.log). Earlier versions of the contract and their runs are listed in [`deployments/bsc-testnet.json`](./deployments/bsc-testnet.json).
+The agreements below ran through the real Zama relayer and KMS on 2026-12-20. Full logs: [`deployments/e2e-bsc-testnet-2026-12-20-v5.log`](./deployments/e2e-bsc-testnet-2026-12-20-v5.log), [`deployments/e2e-liquidation-bsc-testnet-2026-12-20-v5.log`](./deployments/e2e-liquidation-bsc-testnet-2026-12-20-v5.log), [`deployments/e2e-covenant-bsc-testnet-2026-12-20-v5.log`](./deployments/e2e-covenant-bsc-testnet-2026-12-20-v5.log). Earlier versions of the contract and their runs are listed in [`deployments/bsc-testnet.json`](./deployments/bsc-testnet.json).
 
 **Agreement #1, repaid and closed.** $5 and a $0.05 fee against 0.03 cWBNB on Chainlink. A routine check stays sealed and the status stays Active; the borrower repays $5.05; close returns the collateral.
-[open](https://testnet.bscscan.com/tx/0x526430e29ff103bee1d28f0a8a8a0272743b61b8a84017d026ef1eb6452cbc14) ·
-[accept](https://testnet.bscscan.com/tx/0xe086f6997ecc4fafa69db83ac0a94442c4d28bef7e10fa9dc14453bf69080c71) ·
-[collateral](https://testnet.bscscan.com/tx/0x44bb26183f353dab5a71b4ed6ed77e3f6aa8e5ccfe9ed2b71a6a7de3d35b3ef3) ·
-[draw](https://testnet.bscscan.com/tx/0x5e34a4cbcd89161d7edeb9b4fa5f2920df22e3f37054db13cd97ca01e4b714bc) ·
-[private check](https://testnet.bscscan.com/tx/0x673ea561e79c7ba9348159d7fc14d8d3a9a9b4e30a853031700a6ec1a72a0077) ·
-[repay](https://testnet.bscscan.com/tx/0x2bc14d5f0bf097f64b18103187f0cdfb68feaab4a9171e8bff652abebd41c19c) ·
-[close](https://testnet.bscscan.com/tx/0xa9c70ded413f1353e1bbc7ba762af59d776bde2000a680ad3ae7c160bb6297e5) ·
-[settle](https://testnet.bscscan.com/tx/0x91b1ba68182174109536d9cd929a77ff04e38618c9c5347ea618d79dd1432f34)
+[open](https://testnet.bscscan.com/tx/0x94cb44b2f972ad57c618d88ace9bd521cb894b67b514ba412744c57c64061011) ·
+[accept](https://testnet.bscscan.com/tx/0xab2e87a561b1e2bcd0a81835d760605577265755255ca5a9c1e17b65ba20b263) ·
+[collateral](https://testnet.bscscan.com/tx/0xae39116488c78e6b7984bf66b22fc6d3996c17930e13491acb2c95fb82e16129) ·
+[draw](https://testnet.bscscan.com/tx/0x410e0066f757ed12c09ea7e986ce90d8b5585ed0400197bd0c7b840fbeab0eb9) ·
+[private check](https://testnet.bscscan.com/tx/0xb5954954c3b25ef497eddf7d92411cdb070f8935f7510d18761855224224ff2f) ·
+[repay](https://testnet.bscscan.com/tx/0x227f73a9d4201d0a895d18c75d78a16db889654c8032476c7204f255301542d9) ·
+[close](https://testnet.bscscan.com/tx/0x4082128c8bac7f6000a163fb82e09af8b832546661c498e3c6f86ada5bbc6ae2) ·
+[settle](https://testnet.bscscan.com/tx/0x3f30037fb05b4055f9728a96043729655f65dc3ff5175bd9c3191c28b1272d31)
 
 **Agreement #2, a dodge that fails, margin call, cure, liquidation.** $10 and a $0.10 fee against 0.03 cWBNB at $600 with a 120-second cure window, on a demo feed. Ratios are collateral value over the debt of $10.10.
 
 | Step | Price | Ratio (parties only) | Public bit | Transactions |
 |---|---|---|---|---|
-| Draw, routine check | $600 | 178.2% | none | [draw](https://testnet.bscscan.com/tx/0xe008a643ac83be5342aad43e735c76b575e6f155a7d05a2498c5dd8ccbdb12eb), [private check](https://testnet.bscscan.com/tx/0x36477543c132f8e130aaee4eacd3fa5158083d1113bb41ac53ef5b61e4a3b8c2) |
-| Borrower posts zero twice to erase the check; margin call lands anyway | $500 | 148.5% | short | [check](https://testnet.bscscan.com/tx/0x7139b0d997ed5a93b82c573a4d752e9d396315908b591beb00821188557fdc8f), [zero top-up](https://testnet.bscscan.com/tx/0xd557252e2444496d86006c2398cced4ba87612a399f004364f6059e04eeb83d1), [publish](https://testnet.bscscan.com/tx/0x8986d4a34f8f44f89ec90a64aaccd52947bc705700084ceb7e3f9a3aad2f2381), [zero top-up](https://testnet.bscscan.com/tx/0x8c540227c64e2fa7fd330652f030ba2c5a6ff7f07d45b876c1d20c7b568bb499), [settle](https://testnet.bscscan.com/tx/0x709606443c6fc955c9ba13d6c5374df997cd499dd09ee648e33ea4bbeea3032c) |
-| Top-up, cure | $500 | 158.4% | covered | [top-up](https://testnet.bscscan.com/tx/0x61eb0223aeb600c3467a7476b45f618dc339a95a14efbc913dea41018e33dcfb), [check](https://testnet.bscscan.com/tx/0x11714490d307f1062e94df48d7829de67e5799f3b4a60bcbe98e52a504bf2a65), [publish](https://testnet.bscscan.com/tx/0x37f86e6219e0b7a7a3ac2d5dc801e5c0a4476fa80fc34a80eaf7af030d0f5203), [settle](https://testnet.bscscan.com/tx/0x92726e883e1425195bcd13466cd23cc7abd43a1313b93d868ec1ae9183276b68) |
-| Second call | $470 | 148.9% | short | [check](https://testnet.bscscan.com/tx/0xe62d74b61079c2ac9434c7cc2de72d4199d58d2be88ec9d59237cdb9dc7ac8e0), [publish](https://testnet.bscscan.com/tx/0xb4977c51d0bb6b443997f7d22c2c1a342b2013a2a06dcbe5402fe349c062126e), [settle](https://testnet.bscscan.com/tx/0x809bf4608a16f315a5a5ed77476021e95f7108bbe37fcb4f0d822cab504b788f) |
-| Window closed | $470 | 148.9% | short | [check](https://testnet.bscscan.com/tx/0x6702e8910d499fe65c9d5c261e2c012a28f902dcdcdbe812ce13e9739cb54fa4), [publish](https://testnet.bscscan.com/tx/0x2130ca04abadb948bdb5c96f791725236cdeda644bf213f56b799e095e5164b1), [settle](https://testnet.bscscan.com/tx/0x4c704896f68d7f789e32975eaeeb2aa1a655091db1ff680363a920fe27d70f02) |
-| Liquidation | $470 |  | short | [liquidate](https://testnet.bscscan.com/tx/0xfadadf4dcc5e9263688d712632b58c4e7d7e9fed16cbd0ab5b8be7066b28b34a), [settle](https://testnet.bscscan.com/tx/0x0ad33b304194b196e81090236e112d1d4e33a76f16da5f2bd3d9eb4c87f333c2) |
+| Draw, routine check | $600 | 178.2% | none | [draw](https://testnet.bscscan.com/tx/0xd0258cd58fc6373f8159269c0772e34137c526b1e0fce2ae1d788d983bd4c3bd), [private check](https://testnet.bscscan.com/tx/0x500cd861da64efe46fd364ac54b5c786a867d8cd2827d4c49e7ad5ac48665c88) |
+| Borrower posts zero twice to erase the check; margin call lands anyway | $500 | 148.5% | short | [check](https://testnet.bscscan.com/tx/0x5ff8f105b0a0fdeea63d05e8395dcd56b74cec479477ace255efdf62df05d36c), [zero top-up](https://testnet.bscscan.com/tx/0xf3a03f193acebe800964064a10683854276d6cfd1e5574ed2112c41a7a4f26dd), [publish](https://testnet.bscscan.com/tx/0x4e9e8e5e3b45163fde0b6451b768ec2b62aa42d991c5d9bf071d8ea8ffd62b72), [zero top-up](https://testnet.bscscan.com/tx/0xe99a1a6b8bff5035ded2e603ec64e75c6ea9403c4a2c0627f1e4f6b933d724e6), [settle](https://testnet.bscscan.com/tx/0x348e7240867e17135aad4017a5188daf7ebc1eb32b1af76a02d2236785d12c6f) |
+| Top-up, cure | $500 | 158.4% | covered | [top-up](https://testnet.bscscan.com/tx/0xf815f5860aad8656387fe1830c4141834b7e9509e226022ebfe2157bd41efcf3), [check](https://testnet.bscscan.com/tx/0x70156deb76d694975ef960a05eee97fd4c2431da773091209e4bfc283b8217f1), [publish](https://testnet.bscscan.com/tx/0x00c5af6185186d648f43ca0cc02039d7f1f90c16025ee59a7d0e117e142b1cb6), [settle](https://testnet.bscscan.com/tx/0xa849649509874c193f982ecb50d374da8b158bb6f3dc34b0a6fde2580164f7dd) |
+| Second call | $470 | 148.9% | short | [check](https://testnet.bscscan.com/tx/0xcbf6ba1c24c908fc69956859cfe69de193fa9e410a37bb391a281a27692ea119), [publish](https://testnet.bscscan.com/tx/0x5ef439c48f870e5aa72c43f95f6589b51de604db2a0c4039864acf9c499ffcaf), [settle](https://testnet.bscscan.com/tx/0x26031de8b8217543cc24446a5d5694154da43300258ce5cb65a476a48fd9088d) |
+| Window closed | $470 | 148.9% | short | [check](https://testnet.bscscan.com/tx/0x4bd01e274a3bed2ac9c406a85305bda5d61f530298b955829a5af3ecb1aa43ff), [publish](https://testnet.bscscan.com/tx/0x8c617e9b099dd50d9551780121c3b70a300ff8332e3f057eb5a7ee1a45d6f396), [settle](https://testnet.bscscan.com/tx/0xc05e0b5bfa06db7652286edbc5ca4c04a4ee960b85f21cf35eb9751fa094f144) |
+| Liquidation | $470 |  | short | [liquidate](https://testnet.bscscan.com/tx/0x20cc53b1a685a4930f28ba58d718ed3da851c053ad0af1e21555a9a3432caa78), [settle](https://testnet.bscscan.com/tx/0xe8c139dc13535f5ad754b9dc141e109f66f8237741c839e450cbf1a5dc0397fe) |
 
 The lender received exactly 0.022563 cWBNB (10.10 × 1.05 / 470) and the borrower got the remaining 0.009437 back; the script checks both balances by decrypting them.
 
@@ -148,11 +150,11 @@ The lender received exactly 0.022563 cWBNB (10.10 × 1.05 / 470) and the borrowe
 
 | Step | Borrower's total | What lender A learns | Transactions |
 |---|---|---|---|
-| Lender A lends $5 with a cap of $8 on total borrowing | $5 | Routine check: covered, nothing published | [open](https://testnet.bscscan.com/tx/0xf0724c726bd5cffa9083d20ddc632856e04454b08fb9982b6407a366586d00bc), [draw](https://testnet.bscscan.com/tx/0xa1239cc579d840d7896f9b1cd3fb6c81fcdeb3db02bf972b67f3124ea784b2fc), [private check](https://testnet.bscscan.com/tx/0x071aa740c46cd2d30e01784073de7044cc42ac82a290950a489e08b2a50cc9b5) |
-| Lender B lends $5, no cap | $10 | Nothing | [open](https://testnet.bscscan.com/tx/0x2696509af2b34763bdfced61ff516082614c565011c033798e6ef87436346143), [draw](https://testnet.bscscan.com/tx/0x2f6a4c7095580b8c6de9d72ab73d059b9f89d3b5c4649d4dc3197ce1df965f01) |
-| A checks again | $10 | One bit: short. Margin call, although A's collateral is at 240% | [check](https://testnet.bscscan.com/tx/0xd0290e210b4f392d8202e3906667b7c6617dffbfb0b6ab69eec606df8001aa16), [publish](https://testnet.bscscan.com/tx/0x7aa36fda9c6bd515f117ce59fc26e589aa12190e2d93054f3586251585f52f8f), [settle](https://testnet.bscscan.com/tx/0xa6feefd2cf76d27d6060ce2520e6b3f90375ffb806cc6104c171b332bf97b7d6) |
-| A second loan from A under the same cap | $10 | The draw paid zero | [open](https://testnet.bscscan.com/tx/0xb96b38a296e05ff26ac3989c8f09071225478f1bbfd11fdf05bde9cab6e04848), [draw](https://testnet.bscscan.com/tx/0x2ff28b1821ed6178395c95b5ecff6cf532ba65fcf074463d4d55cea10401e5b6) |
-| Borrower repays $3 to B, then checks A's loan | $7 | One bit: covered. Back to Active | [repay](https://testnet.bscscan.com/tx/0x279bd5ecfb752c6339c2da6977178af19c97d0e8f5d66cadb127e1a9815dd02d), [check](https://testnet.bscscan.com/tx/0x417cb0e93caec8c35639e47c02e921c06ea4924e1def7bd551c6f8983ff38c91), [publish](https://testnet.bscscan.com/tx/0xf73f99115ed4aa24b58540218b2a6df5aeda4a970853fee1e7ac9628100227a4), [settle](https://testnet.bscscan.com/tx/0x7f96853e8ce35d11910c22aa893bed83772b1cb1451286214a3f86fb512d7448) |
+| Lender A lends $5 with a cap of $8 on total borrowing | $5 | Routine check: covered, nothing published | [open](https://testnet.bscscan.com/tx/0x1864b065c229698bf47e3809d1edbd2cdeab90e5b1150bf3d6bccac98468e5ee), [draw](https://testnet.bscscan.com/tx/0x3406dd8721f5c57cf572745eb7c7923f66b764bffad4fcde3aebceac7ee5a34f), [private check](https://testnet.bscscan.com/tx/0xf73f133bacce2a2777618665534152ad627c146b6dfb19f1b24b12ae5edd835e) |
+| Lender B lends $5, no cap | $10 | Nothing | [open](https://testnet.bscscan.com/tx/0xdc1e02566e5470fcc40f904f6300161e046895931debf23a14753ca0cab7409e), [draw](https://testnet.bscscan.com/tx/0xc980c57781a82744865f8a85a3f72a6071cd7bdd48057615c554b776d5a4236d) |
+| A checks again | $10 | One bit: short. Margin call, although A's collateral is at 240% | [check](https://testnet.bscscan.com/tx/0xfc73e0691251aacad7c787c975d67db0ca1df5f5b274dfe4a6e820620bbe1d9b), [publish](https://testnet.bscscan.com/tx/0x505334b3a4074a3809f986613c9ca5d0f131f641f996e3903f77f7e2a0d8c72c), [settle](https://testnet.bscscan.com/tx/0x4de06fea1deb2c98828b03b6451454dec02afc5e3272d2cb99465f8770253ff9) |
+| A second loan from A under the same cap | $10 | The draw paid zero | [open](https://testnet.bscscan.com/tx/0xcb4674a30a1faf284869c2dda25bb43ac41b465030ca1f04caeef9824264cb80), [draw](https://testnet.bscscan.com/tx/0x8b4a0a8dadc1d5a7236b06877e04ddb18090ec35e6d676003a5328f93bb70d26) |
+| Borrower repays $3 to B, then checks A's loan | $7 | One bit: covered. Back to Active | [repay](https://testnet.bscscan.com/tx/0x10d1da10fba9874ed8bc12c4af5cfea313fadc6cf93c6ed1106c3eb260946570), [check](https://testnet.bscscan.com/tx/0x41079052f85d0ee938f08cb153ff517068bf6056c5c54372b42847e255f0bfb1), [publish](https://testnet.bscscan.com/tx/0xd016c8c7008f0ef5fdff2f8c02530b4f4dfa6ab6fc2f64d54f052a680cc5bfe6), [settle](https://testnet.bscscan.com/tx/0x372eff007c67aee7982d7b795c0c357ae5b1b6cbbe1ea672fda5ffa72ade01bb) |
 
 The script decrypts the total as the borrower at each step, confirms that neither lender's wallet can decrypt it, then repays and closes all three agreements and checks that the total is back to zero.
 
@@ -187,7 +189,7 @@ forge soldeer install
 forge test
 ```
 
-84 tests. They run with `isolate = true`, so every call is its own transaction, as on chain. CI runs them on every push, together with the web type check, lint and build ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)).
+88 tests. They run with `isolate = true`, so every call is its own transaction, as on chain. CI runs them on every push, together with the web type check, lint and build ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)).
 
 End to end on BSC testnet. Copy `.env.example` to `.env` and fill in three funded testnet keys; the lender needs about 0.01 tBNB for gas, the borrower about 0.05 tBNB for gas and collateral.
 
@@ -215,7 +217,7 @@ The same bytecode runs on BSC mainnet: `ZamaMultiChainConfig` selects Zama's BSC
 
 - Price: Chainlink BNB/USD on BSC mainnet, [`0x0567F2323251f0Aab15c8dFb1967E4e8A7D42aeE`](https://bscscan.com/address/0x0567F2323251f0Aab15c8dFb1967E4e8A7D42aeE). The demo feeds exist only on testnet. Each agreement sets the oldest price it accepts, at most one day, and the contract refuses non-positive answers.
 - Tokens: any ERC-7984 pair, for example an OpenZeppelin wrapper over WBNB for collateral and a confidential stablecoin for debt. Decimals may differ by up to five places; the contract scales them.
-- Keeper: [`ops/keeper.mjs`](./ops/keeper.mjs) runs with the lender's key. It runs a sealed check on each of the lender's agreements every ten minutes, publishes a bit only when the status has to move, starts a liquidation once the cure window has closed, and settles any published answer left waiting. On 2026-12-20 it took agreement #10 from a routine check to a margin call, through the closed window, to liquidation with no one pressing a button ([log](./deployments/e2e-keeper-bsc-testnet-2026-12-20-v4.log)). For mainnet it still needs to run on every price update rather than on a timer, and to run as a service with alerts.
+- Keeper: [`ops/keeper.mjs`](./ops/keeper.mjs) runs with the lender's key. It runs a sealed check on each of the lender's agreements every ten minutes, publishes a bit only when the status has to move, starts a liquidation once the cure window has closed, and settles any published answer left waiting. On 2026-12-20 it took agreement #6 from a routine check to a margin call, through the closed window, to liquidation with no one pressing a button ([log](./deployments/e2e-keeper-bsc-testnet-2026-12-20-v5.log)). For mainnet it still needs to run on every price update rather than on a timer, and to run as a service with alerts.
 
 Done since the first version: a sealed flat fee, a term with a due date, terms bound to a hash at acceptance, per-agreement price age, token decimals. A separate review pass of the contract (an AI code review run without the author's context, not an audit by a firm) found two medium issues (a parked check could delay a liquidation; an auditor could be swapped before acceptance); both are fixed and tested. Slither runs in CI and fails the build on anything of high severity; it reports none in `CalpixEscrow`. What it does report is timestamp comparisons, events after external calls, and ignored return values of `FHE.allow`; the full output is in [`docs/slither.txt`](./docs/slither.txt).
 
