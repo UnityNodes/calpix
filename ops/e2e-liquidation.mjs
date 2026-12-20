@@ -2,6 +2,7 @@ import { Contract } from "ethers";
 import {
   CHECK,
   GAS,
+  NO_CAP,
   auditor,
   borrower,
   acceptTerms,
@@ -49,7 +50,7 @@ async function main() {
   log(`cWBNB before: lender ${lenderBefore}, borrower ${borrowerBefore}`);
 
   await setPrice(600);
-  const terms = await encrypt(lender, [PRINCIPAL, FEE, 17_400n, 15_300n, 14_300n]);
+  const terms = await encrypt(lender, [PRINCIPAL, FEE, 17_400n, 15_300n, 14_300n, NO_CAP]);
   const params = {
     borrower: borrower.address,
     auditor: auditor.address,

@@ -3,14 +3,16 @@
 import { LockSimpleIcon, LockSimpleOpenIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
-import { readHandles, type Agreement } from "@/lib/chain";
-import { ADDR } from "@/lib/config";
+import { readHandles, readOwed, type Agreement } from "@/lib/chain";
+import { ADDR, NO_CAP } from "@/lib/config";
 import { unseal } from "@/lib/fhe";
 import { bnbFromUnits, pct, units } from "@/lib/format";
 import { RUN } from "@/lib/proof";
 import { explain } from "@/lib/tx";
 
-type Book = { principal: bigint; fee: bigint; debt: bigint; collateral: bigint; initBps: bigint; callBps: bigint; liqBps: bigint };
+type Book = { principal: bigint; fee: bigint; debt: bigint; collateral: bigint; initBps: bigint; callBps: bigint; liqBps: bigint; totalCap: bigint; owed: bigint | null };
+
+const ZERO_HANDLE = `0x${"0".repeat(64)}` as `0x${string}`;
 
 const ratioOf = (b: Pick<Book, "collateral" | "debt">, price: number) => (Number(b.collateral) * price) / Number(b.debt);
 
@@ -29,7 +31,10 @@ export function SealedBook({ a, price, onRead }: { a: Agreement; price?: number;
     setMessage("");
     try {
       const h = await readHandles(a.id);
-      const items = [h.principal, h.fee, h.debt, h.collateral, h.initBps, h.callBps, h.liqBps].map((handle) => ({ handle, contract: ADDR.escrow }));
+      const isBorrower = address?.toLowerCase() === a.borrower.toLowerCase();
+      const owedHandle = isBorrower ? await readOwed(a.borrower, a.debtToken) : ZERO_HANDLE;
+      const handles = [h.principal, h.fee, h.debt, h.collateral, h.initBps, h.callBps, h.liqBps, h.totalCap];
+      const items = (owedHandle === ZERO_HANDLE ? handles : [...handles, owedHandle]).map((handle) => ({ handle, contract: ADDR.escrow }));
       const out = await unseal(wallet, items);
       const next = {
         principal: out[h.principal],
@@ -39,6 +44,8 @@ export function SealedBook({ a, price, onRead }: { a: Agreement; price?: number;
         initBps: out[h.initBps],
         callBps: out[h.callBps],
         liqBps: out[h.liqBps],
+        totalCap: out[h.totalCap],
+        owed: owedHandle === ZERO_HANDLE ? (isBorrower ? 0n : null) : out[owedHandle],
       };
       setBook(next);
       if (onRead && price && next.debt > 0n) onRead(ratioOf(next, price), Number(next.callBps));
@@ -59,6 +66,8 @@ export function SealedBook({ a, price, onRead }: { a: Agreement; price?: number;
     ["Opening ratio", book ? pct(book.initBps) : null],
     ["Call line", book ? pct(book.callBps) : null],
     ["Liquidation line", book ? pct(book.liqBps) : null],
+    ["Cap on total borrowing", book ? (book.totalCap === NO_CAP ? "None" : `${units(book.totalCap)} cUSDC`) : null],
+    ...(book && book.owed !== null ? [["Your total borrowing in Calpix", `${units(book.owed)} cUSDC`] as [string, string]] : []),
   ];
 
   return (

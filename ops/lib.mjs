@@ -13,9 +13,10 @@ export const auditor = new Wallet(process.env.AUDITOR_PRIVATE_KEY, provider);
 
 export const STATUS = ["None", "Open", "Active", "MarginCall", "Liquidatable", "Liquidated", "Closed"];
 export const CHECK = { Call: 1, Liquidation: 2, Close: 3 };
+export const NO_CAP = 2n ** 64n - 1n;
 
 export const escrowAbi = [
-  "function open((address borrower,address auditor,uint64 auditorUntil,address collateralToken,address debtToken,address priceFeed,uint32 cureWindow,uint32 term,uint32 maxPriceAge,uint16 penaltyBps),bytes32,bytes32,bytes32,bytes32,bytes32,bytes) returns (uint256)",
+  "function open((address borrower,address auditor,uint64 auditorUntil,address collateralToken,address debtToken,address priceFeed,uint32 cureWindow,uint32 term,uint32 maxPriceAge,uint16 penaltyBps),bytes32,bytes32,bytes32,bytes32,bytes32,bytes32,bytes) returns (uint256)",
   "function accept(uint256,bytes32)",
   "function termsHashOf(uint256) view returns (bytes32)",
   "function settleClose(uint256,bool,bytes)",
@@ -35,11 +36,14 @@ export const escrowAbi = [
   "function pendingResult(uint256) view returns (bytes32)",
   "function collateralOf(uint256) view returns (bytes32)",
   "function debtOf(uint256) view returns (bytes32)",
+  "function totalCapOf(uint256) view returns (bytes32)",
+  "function owedOf(address,address) view returns (bytes32)",
 ];
 export const ctokenAbi = [
   "function setOperator(address,uint48)",
   "function wrap(address,uint256) returns (bytes32)",
   "function confidentialBalanceOf(address) view returns (bytes32)",
+  "function confidentialTransfer(address,bytes32,bytes) returns (bytes32)",
 ];
 export const erc20Abi = ["function approve(address,uint256) returns (bool)", "function mint(address,uint256)", "function deposit() payable"];
 export const feedAbi = ["function latestRoundData() view returns (uint80,int256,uint256,uint256,uint80)"];
@@ -73,8 +77,8 @@ export async function send(label, txPromise) {
   return r;
 }
 
-export async function encrypt(user, values) {
-  const input = fhe.createEncryptedInput(escrowAddr, user.address);
+export async function encrypt(user, values, contract = escrowAddr) {
+  const input = fhe.createEncryptedInput(contract, user.address);
   for (const v of values) input.add64(v);
   const { handles, inputProof } = await input.encrypt();
   return { handles: handles.map((h) => hexlify(h)), proof: hexlify(inputProof) };

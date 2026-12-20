@@ -110,6 +110,24 @@ If collateral does not cover principal plus fee at the opening ratio, `draw` pay
 
 After the due date an unpaid loan counts as short at the call line whatever the price (`test_maturity_unpaidDebtIsShortEvenWhenFullyCovered`), so the lender can open a margin call and, after the cure window, liquidate. The due date is public; whether anything is still owed is not, until that bit is published.
 
+### 14. A cap on total borrowing
+
+A lender may set an encrypted cap on everything the borrower owes in Calpix in the same loan token, across all lenders. The contract keeps that total as a ciphertext that only it and the borrower can read. A draw that would pass the cap pays zero, and a later check reports the loan short while the total is above the cap, even if the collateral is ample.
+
+What the lender learns: one bit per check, "the total is above my cap". It knows its own loan, so the bit tells it whether the borrower's other loans exceed the cap minus its own. As the borrower repays this lender the comparison point moves, so a lender that checks often can bracket the other loans the same way published bits bracket a call price (threat 1). The cap cannot be changed after the borrower accepts, and the borrower reads it before accepting.
+
+What the public learns: nothing new in a single agreement. Across agreements the timing can be read: a margin call on one loan right after a draw on another, with no price move, suggests a cap. Whether an agreement has a cap at all is not visible; "no cap" is an encrypted maximum value.
+
+A lender with several agreements, each with its own cap, gets one comparison point per agreement, so every cap the borrower accepts is a probe of its total. The borrower reads each cap before accepting and can refuse.
+
+A breach is an event of default. More collateral does not cure it, only repaying some lender does, and if the breach outlasts the cure window the loan can be liquidated with the penalty even though it is fully covered. Once the lender has started the seizure, the answer computed at that moment stands: repaying another lender after `liquidate` does not undo it, the same way a top-up is refused once a seizure is live.
+
+The total is kept in 128 bits and "no cap" is the largest 64-bit value, so a borrower whose loans sum past 2^64 units would breach a loan with no cap. With a principal limit of 2^62 units per loan that takes four loans of about 4.6 trillion USDC each.
+
+What the cap does not see: loans outside Calpix, loans in another token, and loans taken from another address. A borrower with a second address escapes it, so the lender has to know which addresses belong to the firm, as it does off-chain.
+
+Tests: `test_covenant_drawPaysNothingWhenTotalBorrowingWouldExceedTheCap`, `test_covenant_borrowingElsewhereOpensAMarginCallOnACoveredLoan`, `test_covenant_repayingAnotherLenderCuresTheCall`, `test_covenant_toppingUpCollateralDoesNotCureABreach`, `test_covenant_onlyTheBorrowerReadsTheTotal`, `test_covenant_capIsReadByThePartiesOnly`, `test_covenant_auditorReadsTheCap`, `test_covenant_aStartedSeizureIsFinalEvenIfAnotherLoanIsRepaid`, `test_covenant_aLoanInAnotherTokenIsNotCounted`.
+
 ## What Calpix trusts
 
 - The Zama Protocol: the coprocessors compute correctly and the KMS threshold does not collude to decrypt handles nobody made public.

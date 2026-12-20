@@ -60,6 +60,7 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         euint64 initBps;
         euint64 callBps;
         euint64 liqBps;
+        euint64 totalCap;
     }
 
     struct Pending {
@@ -110,6 +111,7 @@ contract CalpixEscrow is ZamaMultiChainConfig {
     uint256 public agreementCount;
 
     mapping(uint256 => Agreement) private _agreements;
+    mapping(address borrower => mapping(address debtToken => euint128)) private _owed;
 
     event Opened(
         uint256 indexed id, address indexed lender, address indexed borrower, address collateralToken, address debtToken
@@ -151,6 +153,7 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         externalEuint64 initBps,
         externalEuint64 callBps,
         externalEuint64 liqBps,
+        externalEuint64 totalCap,
         bytes calldata proof
     ) external returns (uint256 id) {
         if (p.borrower == address(0) || p.borrower == msg.sender) revert InvalidParty();
@@ -192,6 +195,7 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         a.book.initBps = _share(a, init);
         a.book.callBps = _share(a, call_);
         a.book.liqBps = _share(a, liq);
+        a.book.totalCap = _share(a, FHE.fromExternal(totalCap, proof));
         a.book.collateral = _share(a, FHE.asEuint64(0));
         a.book.debt = _share(a, FHE.asEuint64(0));
 
@@ -241,7 +245,11 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         _beforeBookChange(id, a);
 
         euint64 owed = FHE.add(a.book.principal, a.book.fee);
-        ebool covered = _covers(a, a.book.collateral, owed, a.book.initBps, _price(a));
+        euint128 total = _owedBy(a);
+        ebool covered = FHE.and(
+            _covers(a, a.book.collateral, owed, a.book.initBps, _price(a)),
+            FHE.le(FHE.add(total, FHE.asEuint128(owed)), FHE.asEuint128(a.book.totalCap))
+        );
         euint64 amount = FHE.select(covered, a.book.principal, FHE.asEuint64(0));
 
         IERC7984 token = a.terms.debtToken;
@@ -249,7 +257,9 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         euint64 paid = token.confidentialTransferFrom(a.terms.lender, a.terms.borrower, amount);
 
         euint64 fee = FHE.select(FHE.gt(paid, uint64(0)), a.book.fee, FHE.asEuint64(0));
-        a.book.debt = _share(a, FHE.add(paid, fee));
+        euint64 debt = FHE.add(paid, fee);
+        a.book.debt = _share(a, debt);
+        _setOwed(a, FHE.add(total, FHE.asEuint128(debt)));
         a.status = Status.Active;
         a.dueAt = uint64(block.timestamp + a.terms.term);
         emit Drawn(id);
@@ -282,6 +292,7 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         euint64 paid = token.confidentialTransferFrom(msg.sender, a.terms.lender, capped);
 
         a.book.debt = _share(a, FHE.sub(a.book.debt, paid));
+        _setOwed(a, FHE.sub(_owedBy(a), FHE.asEuint128(paid)));
         emit Repaid(id);
     }
 
@@ -462,6 +473,14 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         return _agreements[id].book.debt;
     }
 
+    function totalCapOf(uint256 id) external view returns (euint64) {
+        return _get(id).book.totalCap;
+    }
+
+    function owedOf(address borrower, address debtToken) external view returns (euint128) {
+        return _owed[borrower][debtToken];
+    }
+
     function thresholdsOf(uint256 id) external view returns (euint64 initBps, euint64 callBps, euint64 liqBps) {
         Book storage b = _agreements[id].book;
         return (b.initBps, b.callBps, b.liqBps);
@@ -501,6 +520,7 @@ contract CalpixEscrow is ZamaMultiChainConfig {
             return;
         }
         delete a.closing;
+        _setOwed(a, FHE.sub(_owedBy(a), FHE.asEuint128(a.book.debt)));
         a.book.collateral = _share(a, FHE.asEuint64(0));
         a.book.debt = _share(a, FHE.asEuint64(0));
         a.status = Status.Liquidated;
@@ -526,6 +546,7 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         FHE.allow(b.initBps, au.account);
         FHE.allow(b.callBps, au.account);
         FHE.allow(b.liqBps, au.account);
+        FHE.allow(b.totalCap, au.account);
         emit AuditorSet(id, au.account, au.until);
     }
 
@@ -541,7 +562,21 @@ contract CalpixEscrow is ZamaMultiChainConfig {
 
     function _shortAtCall(Agreement storage a) private returns (ebool) {
         if (a.dueAt != 0 && block.timestamp > a.dueAt) return FHE.gt(a.book.debt, uint64(0));
-        return FHE.not(_covers(a, a.book.collateral, a.book.debt, a.book.callBps, _price(a)));
+        return FHE.or(
+            FHE.not(_covers(a, a.book.collateral, a.book.debt, a.book.callBps, _price(a))),
+            FHE.gt(_owedBy(a), FHE.asEuint128(a.book.totalCap))
+        );
+    }
+
+    function _owedBy(Agreement storage a) private returns (euint128 total) {
+        total = _owed[a.terms.borrower][address(a.terms.debtToken)];
+        if (!FHE.isInitialized(total)) total = FHE.asEuint128(0);
+    }
+
+    function _setOwed(Agreement storage a, euint128 total) private {
+        FHE.allowThis(total);
+        FHE.allow(total, a.terms.borrower);
+        _owed[a.terms.borrower][address(a.terms.debtToken)] = total;
     }
 
     function _requestClose(uint256 id, Agreement storage a) private {
@@ -566,7 +601,15 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         Book storage b = a.book;
         return keccak256(
             abi.encode(
-                a.terms, b.principal, b.fee, b.initBps, b.callBps, b.liqBps, a.auditor.proposed, a.auditor.proposedUntil
+                a.terms,
+                b.principal,
+                b.fee,
+                b.initBps,
+                b.callBps,
+                b.liqBps,
+                b.totalCap,
+                a.auditor.proposed,
+                a.auditor.proposedUntil
             )
         );
     }

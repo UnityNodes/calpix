@@ -19,6 +19,7 @@ jobs:
       - run: npm ci
       - run: forge soldeer install
       - run: forge build --sizes --skip test --skip script
+      - run: node scripts/sync-abi.mjs --check
       - run: forge test -vv
 
   slither:

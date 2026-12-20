@@ -7,7 +7,7 @@ import { decodeEventLog, isAddress, parseUnits, zeroAddress } from "viem";
 import { Steps } from "@/components/app/steps";
 import { demoFeedsAbi } from "@/lib/abi";
 import { readDemoFeed } from "@/lib/chain";
-import { ADDR } from "@/lib/config";
+import { NO_CAP, ADDR } from "@/lib/config";
 import { escrowAbi } from "@/lib/escrow-abi";
 import { encrypt64 } from "@/lib/fhe";
 import { useRunner } from "@/lib/hooks";
@@ -57,6 +57,7 @@ export default function NewAgreement() {
     init: "174",
     call: "153",
     liq: "143",
+    cap: "",
   });
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -64,9 +65,10 @@ export default function NewAgreement() {
   const ratiosOk = Number(form.init) >= Number(form.call) && Number(form.call) >= Number(form.liq) && Number(form.liq) >= 100;
   const borrowerOk = isAddress(form.borrower) && form.borrower.toLowerCase() !== address?.toLowerCase();
   const auditorOk = form.auditor === "" || (isAddress(form.auditor) && form.auditor.toLowerCase() !== form.borrower.toLowerCase());
+  const capOk = form.cap === "" || Number(form.cap) >= Number(form.principal) + Number(form.fee || 0);
   const feeOk = Number(form.fee) >= 0 && Number(form.fee) <= Number(form.principal);
   const valid =
-    Boolean(address) && borrowerOk && auditorOk && ratiosOk && feeOk && Number(form.principal) > 0 && Number(form.penalty) <= 20;
+    Boolean(address) && borrowerOk && auditorOk && ratiosOk && feeOk && capOk && Number(form.principal) > 0 && Number(form.penalty) <= 20;
 
   const submit = () =>
     run(async () => {
@@ -84,8 +86,8 @@ export default function NewAgreement() {
           priceFeed = await readDemoFeed(address);
         }
       }
-      const sealed = await step("Encrypt principal, fee and ratios in this browser", () =>
-        encrypt64(address, [parseUnits(form.principal, 6), parseUnits(form.fee || "0", 6), bps(form.init), bps(form.call), bps(form.liq)]),
+      const sealed = await step("Encrypt principal, fee, ratios and the borrowing cap in this browser", () =>
+        encrypt64(address, [parseUnits(form.principal, 6), parseUnits(form.fee || "0", 6), bps(form.init), bps(form.call), bps(form.liq), form.cap === "" ? NO_CAP : parseUnits(form.cap, 6)]),
       );
       const params = {
         borrower: form.borrower as `0x${string}`,
@@ -155,6 +157,17 @@ export default function NewAgreement() {
               hint={ratiosOk ? "Below this, a check makes the loan liquidatable at once." : "Keep opening ≥ call ≥ liquidation ≥ 100."}
             >
               <input className="cx-input" inputMode="decimal" value={form.liq} onChange={set("liq")} />
+            </Field>
+            <Field
+              label="Cap on the borrower's total borrowing, cUSDC, optional"
+              sealed
+              hint={
+                capOk
+                  ? "Counts every Calpix loan of this borrower in cUSDC, from any lender. Above it the loan is not paid out, or goes into a margin call. You learn only whether the cap holds."
+                  : "The cap has to cover this loan and its fee."
+              }
+            >
+              <input className="cx-input" inputMode="decimal" value={form.cap} onChange={set("cap")} placeholder="No cap" />
             </Field>
           </fieldset>
 

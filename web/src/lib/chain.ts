@@ -112,12 +112,17 @@ export async function readDemoFeed(owner: Address) {
 }
 
 export async function readHandles(id: bigint) {
-  const [principal, fee, collateral, debt, thresholds] = await Promise.all([
+  const [principal, fee, collateral, debt, thresholds, totalCap] = await Promise.all([
     publicClient.readContract({ ...escrow, functionName: "principalOf", args: [id] }),
     publicClient.readContract({ ...escrow, functionName: "feeOf", args: [id] }),
     publicClient.readContract({ ...escrow, functionName: "collateralOf", args: [id] }),
     publicClient.readContract({ ...escrow, functionName: "debtOf", args: [id] }),
     publicClient.readContract({ ...escrow, functionName: "thresholdsOf", args: [id] }),
+    publicClient.readContract({ ...escrow, functionName: "totalCapOf", args: [id] }),
   ]);
-  return { principal, fee, collateral, debt, initBps: thresholds[0], callBps: thresholds[1], liqBps: thresholds[2] };
+  return { principal, fee, collateral, debt, initBps: thresholds[0], callBps: thresholds[1], liqBps: thresholds[2], totalCap };
+}
+
+export async function readOwed(borrower: `0x${string}`, debtToken: `0x${string}`) {
+  return publicClient.readContract({ ...escrow, functionName: "owedOf", args: [borrower, debtToken] });
 }

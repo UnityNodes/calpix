@@ -20,6 +20,7 @@ export const RPC_URL = RPC_URLS[0];
 export const EXPLORER = "https://testnet.bscscan.com";
 export const COLLATERAL_SCALE = 10n ** 12n;
 export const UNITS = 10n ** 6n;
+export const NO_CAP = 2n ** 64n - 1n;
 
 export const TOKENS: Record<string, { symbol: string; label: string }> = {
   [ADDR.cwbnb.toLowerCase()]: { symbol: "cWBNB", label: "Confidential WBNB" },

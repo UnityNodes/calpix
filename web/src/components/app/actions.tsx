@@ -189,6 +189,10 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
 
   if (role === "Borrower" && s === "Open" && !a.accepted) {
     blocks.push(
+      <p key="accept-note" className="text-xs text-dim">
+        Decrypt the terms on the left before you accept. If the lender set a cap on your total borrowing, any loan that takes you
+        above it puts this one into a margin call, and more collateral does not fix that: only repaying does.
+      </p>,
       <button key="accept" type="button" className={`${btn} cx-btn-solid`} disabled={busy} onClick={accept}>
         Accept the terms
       </button>,

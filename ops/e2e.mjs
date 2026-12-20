@@ -2,6 +2,7 @@ import { Contract, parseEther } from "ethers";
 import {
   CHECK,
   GAS,
+  NO_CAP,
   auditor,
   borrower,
   acceptTerms,
@@ -61,7 +62,7 @@ async function main() {
   const before = await cwbnbOf(borrower);
   log(`borrower cWBNB before: ${before} units`);
 
-  const terms = await encrypt(lender, [PRINCIPAL, FEE, 17_400n, 15_300n, 14_300n]);
+  const terms = await encrypt(lender, [PRINCIPAL, FEE, 17_400n, 15_300n, 14_300n, NO_CAP]);
   const params = {
     borrower: borrower.address,
     auditor: auditor.address,
