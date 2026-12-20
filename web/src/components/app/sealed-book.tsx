@@ -3,9 +3,10 @@
 import { LockSimpleIcon, LockSimpleOpenIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
+import type { WalletClient } from "viem";
 import { readHandles, readOwed, type Agreement } from "@/lib/chain";
-import { ADDR, NO_CAP } from "@/lib/config";
-import { unseal } from "@/lib/fhe";
+import { ADDR, DEMO_AUDITOR, NO_CAP } from "@/lib/config";
+import { demoAuditorWallet, unseal } from "@/lib/fhe";
 import { bnbFromUnits, pct, units } from "@/lib/format";
 import { RUN } from "@/lib/proof";
 import { explain } from "@/lib/tx";
@@ -23,19 +24,22 @@ export function SealedBook({ a, price, onRead }: { a: Agreement; price?: number;
   const [state, setState] = useState<"idle" | "busy" | "error">("idle");
   const [message, setMessage] = useState("");
   const [sample, setSample] = useState(false);
+  const [asDemo, setAsDemo] = useState(false);
   const recorded = Number(a.id) === RUN.agreement;
+  const demoReader = a.auditor.account.toLowerCase() === DEMO_AUDITOR.address.toLowerCase();
 
-  const open = async () => {
-    if (!wallet) return;
+  const open = async (reader: WalletClient | undefined = wallet, demo = false) => {
+    if (!reader?.account) return;
     setState("busy");
     setMessage("");
+    setAsDemo(demo);
     try {
       const h = await readHandles(a.id);
-      const isBorrower = address?.toLowerCase() === a.borrower.toLowerCase();
+      const isBorrower = reader.account.address.toLowerCase() === a.borrower.toLowerCase();
       const owedHandle = isBorrower ? await readOwed(a.borrower, a.debtToken) : ZERO_HANDLE;
       const handles = [h.principal, h.fee, h.debt, h.collateral, h.initBps, h.callBps, h.liqBps, h.totalCap];
       const items = (owedHandle === ZERO_HANDLE ? handles : [...handles, owedHandle]).map((handle) => ({ handle, contract: ADDR.escrow }));
-      const out = await unseal(wallet, items);
+      const out = await unseal(reader, items);
       const next = {
         principal: out[h.principal],
         fee: out[h.fee],
@@ -75,7 +79,7 @@ export function SealedBook({ a, price, onRead }: { a: Agreement; price?: number;
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-display text-sm font-bold tracking-[0.12em] uppercase">Encrypted terms and balances</h2>
         {address && (
-          <button type="button" className="cx-btn h-9 px-3 text-[13px]" disabled={state === "busy"} onClick={open}>
+          <button type="button" className="cx-btn h-9 px-3 text-[13px]" disabled={state === "busy"} onClick={() => open()}>
             {book ? <LockSimpleOpenIcon size={15} weight="bold" /> : <LockSimpleIcon size={15} weight="bold" />}
             {state === "busy" ? "Sign in wallet" : book ? "Read again" : "Decrypt"}
           </button>
@@ -103,12 +107,28 @@ export function SealedBook({ a, price, onRead }: { a: Agreement; price?: number;
         </p>
       )}
       {message && <p className="mt-4 text-sm text-coral">{message}</p>}
-      {!address && <p className="mt-4 text-sm text-dim">Connect the wallet of the lender, the borrower or the auditor to decrypt.</p>}
-      {recorded && !book && (
+      {!address && !demoReader && <p className="mt-4 text-sm text-dim">Connect the wallet of the lender, the borrower or the auditor to decrypt.</p>}
+      {demoReader && !(book && !asDemo) && (
+        <div className="mt-5 border-t border-crease pt-4">
+          <button type="button" className="cx-btn h-9 px-3 text-[13px]" disabled={state === "busy"} onClick={() => open(demoAuditorWallet(), true)}>
+            <LockSimpleOpenIcon size={15} weight="bold" />
+            {state === "busy" && asDemo ? "Decrypting through Zama's KMS" : book ? "Decrypt again" : "No wallet? Decrypt as the public demo auditor"}
+          </button>
+          {book && (a.status === "Liquidated" || a.status === "Closed") && (
+            <p className="mt-3 max-w-[62ch] text-xs text-paper/70">Debt and collateral read zero because this loan has ended. The terms keep their values.</p>
+          )}
+          <p className="mt-3 max-w-[62ch] text-xs text-dim">
+            The borrower granted read access on this agreement to a demo auditor whose testnet key is public, so anyone can check
+            that the numbers come from the chain. This browser signs with that key and Zama&apos;s KMS decrypts the ciphertexts above.
+            The demo auditor can read; it cannot check, publish or move funds.
+          </p>
+        </div>
+      )}
+      {recorded && ((!book && !demoReader) || (book !== null && asDemo)) && (
         <div className="mt-5 border-t border-crease pt-4">
           <button type="button" className="cx-btn h-9 px-3 text-[13px]" aria-expanded={sample} onClick={() => setSample((v) => !v)}>
             {sample ? <LockSimpleIcon size={15} weight="bold" /> : <LockSimpleOpenIcon size={15} weight="bold" />}
-            {sample ? "Hide the recorded values" : "No wallet? Show what the lender reads"}
+            {sample ? "Hide the recorded values" : asDemo ? "Show the values during the loan" : "No wallet? Show what the lender reads"}
           </button>
           {sample && (
             <>

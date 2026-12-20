@@ -51,7 +51,7 @@ export function Record() {
         {LEAVES.map((leaf) => (
           <li
             key={leaf.key}
-            className="group grid cursor-pointer gap-4 border-b border-crease py-7 md:grid-cols-[5rem_12rem_1fr_1fr] md:gap-8"
+            className="group grid cursor-pointer gap-4 border-b border-crease py-7 md:grid-cols-[5rem_15rem_1fr_1fr] md:gap-8"
             data-open={all || open === leaf.n}
             onClick={() => setOpen(open === leaf.n ? null : leaf.n)}
           >
@@ -59,7 +59,7 @@ export function Record() {
               0{leaf.n}
             </span>
             <div>
-              <h3 className={`font-display text-2xl leading-none font-bold uppercase ${TONE[leaf.tone]}`}>{leaf.title}</h3>
+              <h3 className={`font-display min-w-0 text-[clamp(1.1rem,1.5vw,1.35rem)] leading-none font-bold uppercase ${TONE[leaf.tone]}`}>{leaf.title}</h3>
               <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
                 {leaf.txs.map((t) => (
                   <a

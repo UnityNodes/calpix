@@ -1,0 +1,17 @@
+[Unit]
+Description=Calpix keeper for the lender's agreements
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=claude
+WorkingDirectory=/root/calpix/ops
+EnvironmentFile=/root/calpix/.env
+Environment=KEEPER_HEARTBEAT=/var/lib/calpix-keeper/heartbeat.json
+StateDirectory=calpix-keeper
+ExecStart=/usr/bin/env node keeper.mjs --every 600 --poll 60
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

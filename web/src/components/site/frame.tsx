@@ -16,7 +16,7 @@ const BUYERS = [
   },
   {
     who: "Custodians and auditors",
-    what: "Hold or review pledged collateral with read access the borrower granted, which ends on a date both sides agreed.",
+    what: "Hold or review pledged collateral with read access the borrower granted, and gets no new values after the date both sides agreed.",
   },
 ];
 
@@ -95,8 +95,8 @@ export function SiteSections() {
           </h2>
           <p className="mt-3 max-w-[60ch] text-paper/75">
             Read access is written into the contract. The auditor gets it only
-            after the borrower accepts them, and loses it on the date in the
-            agreement.
+            after the borrower accepts them, and gets no new values after the date
+            in the agreement. What it already read stays readable.
           </p>
           <div className="mt-10 overflow-x-auto">
             <table className="w-full border-collapse text-sm">

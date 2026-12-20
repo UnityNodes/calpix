@@ -1,0 +1,11 @@
+[Unit]
+Description=Alert if the Calpix keeper has gone quiet
+
+[Service]
+Type=oneshot
+User=claude
+WorkingDirectory=/root/calpix/ops
+EnvironmentFile=/root/calpix/.env
+Environment=KEEPER_HEARTBEAT=/var/lib/calpix-keeper/heartbeat.json
+Environment=KEEPER_MAX_SILENCE=600
+ExecStart=/usr/bin/env node keeper-health.mjs

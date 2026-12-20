@@ -1,4 +1,6 @@
+import { writeFileSync } from "node:fs";
 import { CHECK, escrow, lender, log, send, settlePending, checkAndSettle, status, GAS } from "./lib.mjs";
+import { alert } from "./alert.mjs";
 
 const REQUEST_TTL = 3600;
 const args = process.argv.slice(2);
@@ -67,16 +69,23 @@ async function tend(id) {
   log(`#${id}: status ${await status(id)}`);
 }
 
+const HEARTBEAT = process.env.KEEPER_HEARTBEAT;
+
 async function round() {
   const ids = await myAgreements();
   log(`${ids.length} agreement(s) of this lender`);
+  const errors = [];
   for (const id of ids) {
     try {
       await tend(id);
     } catch (e) {
-      log(`#${id}: ${e.shortMessage ?? e.message}`);
+      const message = `#${id}: ${e.shortMessage ?? e.message}`;
+      log(message);
+      errors.push(message);
     }
   }
+  if (errors.length) await alert(`Calpix keeper: ${errors.length} agreement(s) failed this round. ${errors.join("; ").slice(0, 600)}`);
+  if (HEARTBEAT) writeFileSync(HEARTBEAT, JSON.stringify({ at: Math.floor(Date.now() / 1000), agreements: ids.length, errors: errors.length }));
   return ids.length;
 }
 
@@ -85,7 +94,12 @@ if (once) {
   await round();
 } else {
   for (;;) {
-    await round();
+    try {
+      await round();
+    } catch (e) {
+      log(`round failed: ${e.shortMessage ?? e.message}`);
+      await alert(`Calpix keeper: a round failed before reaching any agreement: ${(e.shortMessage ?? e.message).slice(0, 300)}`);
+    }
     await new Promise((r) => setTimeout(r, POLL_SECONDS * 1000));
   }
 }

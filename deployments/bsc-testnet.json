@@ -16,5 +16,8 @@
   "CalpixEscrowV3": "0x7A1D15b90062042BBA65Cd64351216D27b7A8e26",
   "CalpixEscrowV3Block": 149379468,
   "CalpixEscrowV4": "0x80b780C5964e282Cf39db2Ede3c3D5c453f1B074",
-  "CalpixEscrowV4Block": 149555799
+  "CalpixEscrowV4Block": 149555799,
+  "demoAuditor": "0x85f2696bB83c527d76b5e0806ACCa1338e2CfcDe",
+  "demoAuditorPrivateKey": "0x95f62a925b31e878dfde420ae81d59526a34ff89174596361b994207af748494",
+  "demoAuditorNote": "Public on purpose: a testnet key with no funds that holds read access to agreements 2 and 3, so a judge can decrypt real values without a wallet."
 }

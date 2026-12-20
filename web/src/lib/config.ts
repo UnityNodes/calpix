@@ -1,5 +1,10 @@
 import deployment from "./deployment.json";
 
+export const DEMO_AUDITOR = {
+  address: deployment.demoAuditor as `0x${string}`,
+  key: deployment.demoAuditorPrivateKey as `0x${string}`,
+};
+
 export const ADDR = {
   escrow: deployment.CalpixEscrow as `0x${string}`,
   cwbnb: deployment.ConfidentialWBNB as `0x${string}`,

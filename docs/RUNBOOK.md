@@ -1,0 +1,55 @@
+# Calpix runbook
+
+What to do when something around the escrow breaks. `CalpixEscrow` has no owner, no pause and no upgrade path, so every answer below is about what the parties and the keeper do; nobody can stop or change the contract.
+
+## Before a mainnet deploy
+
+```bash
+forge build
+cd ops && node preflight.mjs mainnet
+```
+
+The preflight reads [`deployments/bsc-mainnet.config.json`](../deployments/bsc-mainnet.config.json) and checks that Zama's ACL, coprocessor and KMS verifier have code on chain 56, that the Chainlink BNB/USD feed answers and is fresh, that both tokens have a valid wrapper in Zama's wrappers registry, that their decimals are within five places, and, once deployed, that the escrow's bytecode equals this repo's build. On 2026-12-20 it passes everything except the wrappers: Zama has not yet published a wrappers registry for BSC mainnet; it says confidential tokens launch there in 2027. Deploy only when the preflight prints `ready`:
+
+```bash
+CONFIRM_MAINNET=true forge script script/DeployMainnet.s.sol --rpc-url https://bsc-dataseed.bnbchain.org --broadcast
+```
+
+The same preflight against testnet (`node preflight.mjs testnet`) passes, with one warning: the collateral wrapper there is this repo's `ConfidentialWBNB`, because Zama's testnet registry lists only `cUSDCMock`.
+
+## The keeper
+
+[`ops/keeper.mjs`](../ops/keeper.mjs) runs with the lender's key, checks each of the lender's agreements every ten minutes within the budget of six checks an hour, publishes only when the status must move, liquidates after the cure window and settles answers left waiting. Units for systemd are in [`ops/systemd/`](../ops/systemd): the keeper restarts itself after a crash, writes a heartbeat after every round, and a timer runs [`ops/keeper-health.mjs`](../ops/keeper-health.mjs) every five minutes. Both send an alert to `ALERT_WEBHOOK_URL` (any endpoint that accepts `{"text": ...}`, such as a Slack or Discord webhook) when a round fails or the heartbeat is older than ten minutes. On this server the keeper has run for the testnet lender since 2026-12-20.
+
+| Symptom | What it means | What to do |
+|---|---|---|
+| Alert "keeper looks down" | No round in ten minutes | `systemctl status calpix-keeper`, `journalctl -u calpix-keeper`. Funds are not at risk while it is down: the lender only acts later. Either party can check from the app meanwhile. |
+| Alert with `CheckLimit` | Six checks spent on that agreement this hour | Nothing; the keeper tries again after the window. If it repeats, the keeper is checking too often: raise `--every`. |
+| Alert with `StalePrice` | The feed is older than the agreement allows | See "The price feed stops" below. |
+| Alert with `RequestExpired` | A published answer was not settled within an hour | The next round requests a fresh check. |
+
+## The price feed stops
+
+Every call that compares collateral with debt reads the feed and reverts with `StalePrice` once the answer is older than the agreement's `maxPriceAge` (at most one day): checks, draws, withdrawals and liquidation. Repaying, topping up and closing a repaid loan do not need a price and keep working.
+
+So a stalled feed freezes enforcement in both directions. A loan in a margin call cannot be liquidated, and a borrower who tops up cannot prove the cure. When the feed comes back, the first check decides on the current price: covered returns the loan to Active, short after the deadline makes it Liquidatable. A borrower worried about a stall should top up early; the top-up counts as soon as the feed is fresh again.
+
+There is no second oracle yet. That is listed under "Not done yet" in the README.
+
+## Zama's relayer or KMS is down
+
+Requesting a check and publishing it are on-chain calls and keep working. Settling needs the KMS signature, so the status cannot move. A published answer must be settled within an hour (`REQUEST_TTL`); after that, request a fresh check, which uses one more check from the hour's budget. Private reads by the parties also go through the relayer and wait for it.
+
+## A party's key is compromised
+
+| Whose key | What the attacker can do | What it cannot do |
+|---|---|---|
+| Lender | Read the lender's agreements; spend the lender's checks; open new agreements; liquidate a loan that is already Liquidatable | Receive the seized collateral: the contract sends it to the lender address in the terms, which is still the victim's |
+| Borrower | Read the borrower's agreements and total borrowing; repay; withdraw collateral above the opening line to the borrower address; ask to close | Withdraw to another address or below the opening line |
+| Auditor | Read what was shared until the mandate ends | Check, publish or move funds |
+
+A leaked key cannot be rotated inside an existing agreement: close it and open a new one from a fresh address. Access already granted on the Zama ACL cannot be revoked (PRIVACY.md, threat 9).
+
+## Zama upgrades its contracts
+
+Zama's ACL, coprocessor and KMS verifier sit behind proxies. The escrow stores only their addresses, so an upgrade behind the same proxies needs nothing from Calpix. A move to new addresses would need a new escrow and a fresh `forge build` with the new `@fhevm/solidity` config; existing agreements would have to be closed on the old one.

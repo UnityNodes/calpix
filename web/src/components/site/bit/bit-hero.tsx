@@ -73,7 +73,7 @@ export function BitHero() {
           <p className="mt-6 max-w-[46ch] text-[17px] leading-relaxed text-paper/75">
             On a public chain your collateral, your debt and your liquidation line tell every trader where you become a forced
             seller. Calpix keeps them encrypted with Zama FHE, and the contract still runs the margin call and the liquidation.
-            The chain learns one bit: the status of the loan.
+            The chain learns the status of the loan, never an amount.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
             <Link href={`/app/a/${RUN.agreement}`} className="cx-btn cx-btn-solid">

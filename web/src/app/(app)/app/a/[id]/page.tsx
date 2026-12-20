@@ -108,14 +108,14 @@ export default function AgreementPage() {
           )}
           <p className="mt-5 max-w-[46ch] text-sm text-paper/70">
             {read?.ratio != null
-              ? `Unsealed in this browser: ratio ${(read.ratio * 100).toFixed(1)}% against a call line of ${pct(read.callBps)}. The chain holds only the bit on the right.`
-              : "Everyone sees the status and the answer on the right. The amounts and ratios behind them stay encrypted; only the lender, the borrower and their auditor can decrypt them below."}
+              ? `Unsealed in this browser: ratio ${(read.ratio * 100).toFixed(1)}% against a call line of ${pct(read.callBps)}. The chain holds only the public status bit.`
+              : "Everyone sees the status and its public bit. The amounts and ratios behind them stay encrypted; only the lender, the borrower and their auditor can decrypt them below."}
           </p>
         </div>
         <div className="relative flex flex-col justify-between border-t border-crease bg-ink/60 p-6 md:border-t-0 md:border-l">
           <p className="font-mono text-[11px] tracking-[0.2em] text-dim uppercase">What the chain shows</p>
           <DitherGlyph text={bit.text} tone={bit.tone} cell={5} className="my-4 h-48 w-full md:h-56" label={`public bit ${bit.text}, ${bit.says}`} />
-          <p className="font-mono text-[12px] text-dim">{bit.says}</p>
+          <p className="font-mono text-[12px] text-dim">public bit {bit.text}: {bit.says}</p>
         </div>
       </div>
       <StatusStrip status={a.status} />
