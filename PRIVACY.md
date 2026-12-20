@@ -128,6 +128,38 @@ What the cap does not see: loans outside Calpix, loans in another token, and loa
 
 Tests: `test_covenant_drawPaysNothingWhenTotalBorrowingWouldExceedTheCap`, `test_covenant_borrowingElsewhereOpensAMarginCallOnACoveredLoan`, `test_covenant_repayingAnotherLenderCuresTheCall`, `test_covenant_toppingUpCollateralDoesNotCureABreach`, `test_covenant_onlyTheBorrowerReadsTheTotal`, `test_covenant_capIsReadByThePartiesOnly`, `test_covenant_auditorReadsTheCap`, `test_covenant_aStartedSeizureIsFinalEvenIfAnotherLoanIsRepaid`, `test_covenant_aLoanInAnotherTokenIsNotCounted`, `test_probe_aLenderCannotTestTheTotalWithoutTheBorrowerAcceptingAndDrawing`, `test_budget_aSeventhCheckInAnHourIsRefused`, `test_budget_theBorrowerKeepsItsOwnChecksToCure`, `test_budget_refillsAfterTheWindow`, `test_budget_isPerAgreement`.
 
+## Who can do what
+
+`CalpixEscrow` has no owner, no admin key, no pause and no upgrade path. Nobody outside an agreement can change its terms, move its funds or read its numbers.
+
+| Role | Can | Cannot |
+|---|---|---|
+| Lender | open terms; check; publish its own answer; liquidate once the loan is Liquidatable; propose or remove an auditor | change terms after the borrower accepts; take collateral without a KMS-signed short answer; read the borrower's total borrowing |
+| Borrower | accept a hash of the terms; post and withdraw collateral above the opening line; draw; repay; check; ask to close; accept or remove an auditor | withdraw below the opening line; cancel a published check with a zero top-up; block the lender's check for more than five minutes |
+| Auditor | read the book and the cap while its mandate lasts | check, publish or move funds; become auditor without the borrower's consent |
+| Anyone else | see status, parties, tokens, feed and timing; settle a published answer with the KMS proof | read any amount; settle with a forged or replayed proof |
+| Demo feed owner (testnet only) | set the price of its own feed | touch any feed it did not create; the agreement page names the owner |
+| Zama coprocessors and KMS | compute on and decrypt handles, as the protocol allows | decrypt a handle that was not made public or shared, unless the KMS threshold colludes (see below) |
+
+## Red team: what we tried
+
+Each row is an attack we ran, in a test or live on testnet, and what stopped it.
+
+| Attack | Result | Proof |
+|---|---|---|
+| Line up public check bits against the price to find the call price | Works if every check is public: $500 to $510 after 31 checks. Calpix seals checks, and the same 31 sealed checks show nothing | `test_probe_publishedBitsBracketTheCallPrice`, `test_probe_sealedBitsLeaveTheCallPriceUnknown` |
+| Tell covered from short by the shape of a sealed check | Same events and data length either way | `test_sealedCheck_publicTranscriptIsTheSameWhetherCoveredOrShort` |
+| Borrower posts zero collateral to wipe a pending check before it is published, and again after | Check stands; margin call lands | `test_zeroTopUp_cannotCancelASealedCheck`, `test_zeroTopUp_cannotCancelAPublishedCheck`, live on agreement #2 |
+| Park a check to block the other side's check or a liquidation | Slot frees after five minutes; liquidation is never blocked | `test_requestCheck_parkedCheckHoldsTheSlotForFiveMinutesOnly`, `test_liquidate_cannotBeBlockedByAParkedCheck` |
+| Lender swaps the terms or the auditor before the borrower accepts | Accept fails on the terms hash | `test_accept_rejectsTermsTheBorrowerDidNotSee`, `test_auditor_needsBorrowerConsent` |
+| Settle with a forged answer or replay an old proof | Rejected by the KMS signature check | `test_settle_rejectsForgedResult`, `test_settle_rejectsReplay` |
+| Liquidate a loan whose price recovered after the call | Seizure aborts, loan returns to Active | `test_liquidate_abortsWhenPriceRecovered` |
+| Withdraw collateral below the opening line, or more than is held | Releases nothing | `test_withdraw_releasesExcessButNeverBelowInitialRatio`, `test_withdraw_moreThanHeldReleasesNothing` |
+| Lender probes the borrower's total borrowing with a throwaway agreement | Needs the borrower to accept and draw | `test_probe_aLenderCannotTestTheTotalWithoutTheBorrowerAcceptingAndDrawing` |
+| Rapid checks to narrow a hidden number | Seventh check in an hour reverts; borrower keeps its own budget | `test_budget_aSeventhCheckInAnHourIsRefused`, `test_budget_theBorrowerKeepsItsOwnChecksToCure` |
+| A stranger or a removed auditor reads the book | Not allowed by the ACL; a removed auditor keeps only what was already shared | `test_stranger_cannotReadBook`, `test_removeAuditor_stopsAccessToNewState` |
+| Find any agreed amount in the chain data of the live runs | None of 18 known amounts appears in calldata, event data or topics of 71 escrow transactions | [`scripts/scan-plaintext.mjs`](./scripts/scan-plaintext.mjs), run in CI |
+
 ## What Calpix trusts
 
 - The Zama Protocol: the coprocessors compute correctly and the KMS threshold does not collude to decrypt handles nobody made public.

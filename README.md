@@ -27,7 +27,7 @@ A lender can also cap what the borrower owes to all Calpix lenders together. It 
 | Criterion | Evidence |
 |---|---|
 | Use case | [Who it is for](#who-it-is-for), [Why this needs FHE](#why-this-needs-fhe), [A cap on total borrowing](#a-cap-on-total-borrowing): a check across lenders that no custodian can run |
-| Confidentiality design | [PRIVACY.md](./PRIVACY.md): 14 threats, each with a test; `test_probe_publishedBitsBracketTheCallPrice` against `test_probe_sealedBitsLeaveTheCallPriceUnknown` |
+| Confidentiality design | [PRIVACY.md](./PRIVACY.md): 14 threats, each with a test; `test_probe_publishedBitsBracketTheCallPrice` against `test_probe_sealedBitsLeaveTheCallPriceUnknown`; CI scans 71 live escrow transactions for 18 known amounts and finds none ([`scripts/scan-plaintext.mjs`](./scripts/scan-plaintext.mjs)) |
 | Functionality | 88 tests in CI; five agreements run end to end on BSC testnet through Zama's relayer and KMS, logs in [`deployments/`](./deployments) |
 | UX | [calpix.unitynodes.com/app](https://calpix.unitynodes.com/app); agreement pages readable without a wallet, with a public timeline |
 | Mainnet readiness | [Path to mainnet](#path-to-mainnet), [Cost](#cost), [Known limits](#known-limits), [`docs/slither.txt`](./docs/slither.txt), [SECURITY.md](./SECURITY.md) |
@@ -210,6 +210,18 @@ cd web && npm ci && npm run dev
 ```
 
 The app is Next.js with wagmi and viem; encryption, private reads and public reveals run in the browser through Zama's `@zama-fhe/sdk` (3.9, its `bscTestnet` preset). The ops scripts in `ops/` still use `@zama-fhe/relayer-sdk/node`. An agreement page is readable without a wallet; connect the lender's, borrower's or auditor's wallet to unseal the book and act.
+
+## What we learned about FHEVM
+
+Things that were not obvious from the docs, each with the test or transaction that shows it.
+
+- **Scalar operands are public.** `FHE.op(encrypted, plain)` sends the plain value to Zama's executor ([`0x24f6…Ece08`](https://testnet.bscscan.com/address/0x24f6bBCd97E2FE90E43cb9C32B89A9828d8Ece08)), and its event carries that value in clear. Our plaintext scanner found `1000000` in every `open`: it is `MAX_RATIO_BPS`, the cap on the encrypted thresholds. Every scalar in `CalpixEscrow` is a constant, a price or a public term, so nothing secret goes this way; the scanner in CI would flag a known amount if one did.
+- **A decrypted bit is an oracle.** One bit per check, lined up against a public price, finds the call price in 31 checks (`test_probe_publishedBitsBracketTheCallPrice`). Hence sealed checks, publishing only when the status must move, and six checks per party per hour (`test_budget_*`).
+- **Fail without reverting.** A revert on "not enough collateral" would publish the comparison. A failed draw pays zero through `FHE.select` instead (`test_draw_paysNothingWhenCollateralIsShort`), and a sealed check leaves the same events whether the loan is covered or short (`test_sealedCheck_publicTranscriptIsTheSameWhetherCoveredOrShort`).
+- **ACL grants cannot be taken back.** A removed auditor keeps the handles it was given. Calpix gives every new value a fresh handle shared only with the current parties (`test_removeAuditor_stopsAccessToNewState`, `test_auditor_losesAccessToNewStateAfterMandateEnds`).
+- **Public decryption is a two-step protocol.** The contract asks, the KMS signs off chain, anyone brings the proof back. `settle` checks the signature, rejects replays and expires old requests (`test_settle_rejectsForgedResult`, `test_settle_rejectsReplay`, `test_settle_rejectsExpiredRequest`).
+- **Encrypted arithmetic wraps silently.** Ratio maths runs in `euint128` and the borrower's total across lenders is kept in 128 bits, so sums cannot overflow at the sizes the contract allows ([PRIVACY.md](./PRIVACY.md), threats 7 and 14).
+- **HCU is the real budget.** Measured per resulting value in `test_hcu_perValueCosts`: debt after a draw 3.38 M, a call check 2.62 M with the cap included, collateral after a withdrawal 2.83 M.
 
 ## Path to mainnet
 

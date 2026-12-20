@@ -4,7 +4,7 @@ import type { Tone } from "./glyph";
 export function publicBit(status: Status): { text: string; tone: Tone; says: string } {
   switch (status) {
     case "Active":
-      return { text: "0", tone: "tide", says: "covered" };
+      return { text: "0", tone: "tide", says: "no margin call in force" };
     case "MarginCall":
       return { text: "1", tone: "coral", says: "below the call line" };
     case "Liquidatable":

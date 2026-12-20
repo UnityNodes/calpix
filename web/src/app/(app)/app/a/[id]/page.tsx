@@ -113,7 +113,7 @@ export default function AgreementPage() {
           </p>
         </div>
         <div className="relative flex flex-col justify-between border-t border-crease bg-ink/60 p-6 md:border-t-0 md:border-l">
-          <p className="font-mono text-[11px] tracking-[0.2em] text-dim uppercase">Last published answer</p>
+          <p className="font-mono text-[11px] tracking-[0.2em] text-dim uppercase">What the chain shows</p>
           <DitherGlyph text={bit.text} tone={bit.tone} cell={5} className="my-4 h-48 w-full md:h-56" label={`public bit ${bit.text}, ${bit.says}`} />
           <p className="font-mono text-[12px] text-dim">{bit.says}</p>
         </div>
