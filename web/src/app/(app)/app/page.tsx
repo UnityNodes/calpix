@@ -42,7 +42,7 @@ function Row({ a, role }: { a: Agreement; role: string | null }) {
           {TOKENS[a.debtToken.toLowerCase()]?.symbol ?? short(a.debtToken)}
         </p>
         <p className="hidden text-sm text-dim md:block">
-          {feedInfo(a.priceFeed).demo ? "Demo price" : "Chainlink"} · cure {duration(a.cureWindow)}
+          {feedInfo(a.priceFeed).demo ? "Demo price" : "Chainlink"} · {duration(a.cureWindow)} to top up
         </p>
         <span className="text-right text-[11px] tracking-[0.14em] text-peach uppercase">{role ?? ""}</span>
       </Link>

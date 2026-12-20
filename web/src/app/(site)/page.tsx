@@ -1,5 +1,5 @@
 import { BitHero } from "@/components/site/bit/bit-hero";
-import { SiteHeader, SiteSections } from "@/components/site/frame";
+import { Buyers, SiteHeader, SiteSections } from "@/components/site/frame";
 import { Record } from "@/components/site/record";
 
 export default function Home() {
@@ -7,6 +7,7 @@ export default function Home() {
     <main>
       <SiteHeader />
       <BitHero />
+      <Buyers />
       <Record />
       <SiteSections />
     </main>

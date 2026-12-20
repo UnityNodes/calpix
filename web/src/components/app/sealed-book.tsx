@@ -7,6 +7,7 @@ import { readHandles, type Agreement } from "@/lib/chain";
 import { ADDR } from "@/lib/config";
 import { unseal } from "@/lib/fhe";
 import { bnbFromUnits, pct, units } from "@/lib/format";
+import { RUN } from "@/lib/proof";
 import { explain } from "@/lib/tx";
 
 type Book = { principal: bigint; fee: bigint; debt: bigint; collateral: bigint; initBps: bigint; callBps: bigint; liqBps: bigint };
@@ -19,6 +20,8 @@ export function SealedBook({ a, price, onRead }: { a: Agreement; price?: number;
   const [book, setBook] = useState<Book | null>(null);
   const [state, setState] = useState<"idle" | "busy" | "error">("idle");
   const [message, setMessage] = useState("");
+  const [sample, setSample] = useState(false);
+  const recorded = Number(a.id) === RUN.agreement;
 
   const open = async () => {
     if (!wallet) return;
@@ -61,11 +64,11 @@ export function SealedBook({ a, price, onRead }: { a: Agreement; price?: number;
   return (
     <section className="leaf p-5 md:p-6">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-display text-sm font-bold tracking-[0.12em] uppercase">Sealed book</h2>
+        <h2 className="font-display text-sm font-bold tracking-[0.12em] uppercase">Encrypted terms and balances</h2>
         {address && (
           <button type="button" className="cx-btn h-9 px-3 text-[13px]" disabled={state === "busy"} onClick={open}>
             {book ? <LockSimpleOpenIcon size={15} weight="bold" /> : <LockSimpleIcon size={15} weight="bold" />}
-            {state === "busy" ? "Sign in wallet" : book ? "Read again" : "Unseal"}
+            {state === "busy" ? "Sign in wallet" : book ? "Read again" : "Decrypt"}
           </button>
         )}
       </div>
@@ -91,7 +94,31 @@ export function SealedBook({ a, price, onRead }: { a: Agreement; price?: number;
         </p>
       )}
       {message && <p className="mt-4 text-sm text-coral">{message}</p>}
-      {!address && <p className="mt-4 text-sm text-dim">Connect the wallet of the lender, the borrower or the auditor to unseal.</p>}
+      {!address && <p className="mt-4 text-sm text-dim">Connect the wallet of the lender, the borrower or the auditor to decrypt.</p>}
+      {recorded && !book && (
+        <div className="mt-5 border-t border-crease pt-4">
+          <button type="button" className="cx-btn h-9 px-3 text-[13px]" aria-expanded={sample} onClick={() => setSample((v) => !v)}>
+            {sample ? <LockSimpleIcon size={15} weight="bold" /> : <LockSimpleOpenIcon size={15} weight="bold" />}
+            {sample ? "Hide the recorded values" : "No wallet? Show what the lender reads"}
+          </button>
+          {sample && (
+            <>
+              <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+                {RUN.book.map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="text-[11px] tracking-[0.14em] text-dim uppercase">{label}</dt>
+                    <dd className="mt-1 font-mono text-[15px] text-peach">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-4 max-w-[62ch] text-xs text-dim">
+                These numbers come from the script that ran this loan on {RUN.date}, not from the chain: the chain holds only
+                ciphertexts. A party&apos;s wallet decrypts the same values with the button above. Testnet demo amounts.
+              </p>
+            </>
+          )}
+        </div>
+      )}
     </section>
   );
 }

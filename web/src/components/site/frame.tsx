@@ -55,79 +55,92 @@ export function SiteHeader() {
   );
 }
 
-export function SiteSections() {
+export function Buyers() {
   return (
-    <>
-      <section
-        id="access"
-        className="relative z-10 mx-auto max-w-6xl px-6 py-24"
-      >
-        <h2 className="font-display text-xl font-bold tracking-wide uppercase md:text-2xl">
-          Who sees what
-        </h2>
-        <p className="mt-3 max-w-[60ch] text-paper/75">
-          Read access is written into the contract. The auditor gets it only
-          after the borrower accepts them, and loses it on the date in the
-          agreement.
-        </p>
-        <div className="mt-10 overflow-x-auto">
-          <table className="w-full min-w-[36rem] border-collapse text-sm">
-            <thead>
-              <tr className="text-left text-[11px] tracking-[0.16em] text-dim uppercase">
-                <th className="py-3 pr-4 font-medium" />
-                {ROLES.map((r) => (
-                  <th key={r} className="px-3 py-3 font-medium">
-                    {r}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {MATRIX.map((row) => (
-                <tr key={row.field} className="border-t border-crease">
-                  <td className="py-3.5 pr-4 text-paper/90">{row.field}</td>
-                  {row.access.map((ok, i) => (
-                    <td key={ROLES[i]} className="px-3 py-3.5">
-                      {ok ? (
-                        <CheckIcon
-                          size={18}
-                          weight="bold"
-                          className={i === 3 ? "text-coral" : "text-tide"}
-                          aria-label="yes"
-                        />
-                      ) : (
-                        <span
-                          className="sealed text-[13px]"
-                          aria-label="encrypted"
-                        >
-                          sealed
-                        </span>
-                      )}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section id="for" className="border-t border-crease">
-        <div className="mx-auto grid max-w-6xl gap-px px-6 py-24 md:grid-cols-[1fr_2fr]">
+    <section id="for" className="relative z-10 border-t border-crease">
+      <div className="mx-auto grid max-w-6xl gap-px px-6 py-24 md:grid-cols-[1fr_2fr]">
+        <div>
           <h2 className="font-display text-xl font-bold tracking-wide uppercase md:text-2xl">
             Who it is for
           </h2>
-          <ul className="grid gap-8">
-            {BUYERS.map((b, i) => (
-              <li key={b.who} className="grid grid-cols-[3rem_1fr] gap-4">
-                <Numeral n={i + 1} className="mt-1.5 text-peach" />
-                <div>
-                  <h3 className="font-semibold">{b.who}</h3>
-                  <p className="mt-1 max-w-[56ch] text-paper/75">{b.what}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <p className="mt-3 max-w-[34ch] text-paper/75">
+            Firms that lend or borrow against crypto on negotiated terms, and
+            cannot do it on a public chain because the terms would be public
+            too.
+          </p>
+        </div>
+        <ul className="grid gap-8">
+          {BUYERS.map((b, i) => (
+            <li key={b.who} className="grid grid-cols-[3rem_1fr] gap-4">
+              <Numeral n={i + 1} className="mt-1.5 text-peach" />
+              <div>
+                <h3 className="font-semibold">{b.who}</h3>
+                <p className="mt-1 max-w-[56ch] text-paper/75">{b.what}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+export function SiteSections() {
+  return (
+    <>
+      <section id="access" className="border-t border-crease">
+        <div className="mx-auto max-w-6xl px-6 py-24">
+          <h2 className="font-display text-xl font-bold tracking-wide uppercase md:text-2xl">
+            Who sees what
+          </h2>
+          <p className="mt-3 max-w-[60ch] text-paper/75">
+            Read access is written into the contract. The auditor gets it only
+            after the borrower accepts them, and loses it on the date in the
+            agreement.
+          </p>
+          <div className="mt-10 overflow-x-auto">
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr className="text-left text-[11px] tracking-[0.16em] text-dim uppercase">
+                  <th className="py-3 pr-4 font-medium" />
+                  {ROLES.map((r) => (
+                    <th
+                      key={r}
+                      className="w-[28%] px-3 py-3 align-bottom font-medium"
+                    >
+                      {r}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {MATRIX.map((row) => (
+                  <tr key={row.field} className="border-t border-crease">
+                    <td className="py-3.5 pr-4 text-paper/90">{row.field}</td>
+                    {row.access.map((ok, i) => (
+                      <td key={ROLES[i]} className="px-3 py-3.5">
+                        {ok ? (
+                          <CheckIcon
+                            size={18}
+                            weight="bold"
+                            className={i === 1 ? "text-coral" : "text-tide"}
+                            aria-label="yes"
+                          />
+                        ) : (
+                          <span
+                            className="sealed text-[13px]"
+                            aria-label="encrypted"
+                          >
+                            sealed
+                          </span>
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
 
@@ -138,14 +151,10 @@ export function SiteSections() {
           </h2>
           <ul className="mt-10 grid gap-x-12 gap-y-6 text-paper/85 md:grid-cols-2">
             {[
-              "Principal is paid out only if collateral covers the opening ratio, checked on encrypted values.",
-              "Margin call when the ratio falls under the call line, then a cure window set in the terms.",
-              "Below the liquidation line there is no window: the loan is liquidatable at once, and it is rechecked at the moment of seizure.",
-              "Seizure is the debt plus the penalty at the feed price, capped at the collateral. The rest goes back.",
-              "A top-up of zero cannot cancel a check. A result stays until it is settled or expires, and a fresh check after a real top-up restores the loan.",
-              "The borrower accepts a hash of the exact terms: tokens, price feed, sealed lines, fee and auditor. Nothing can be swapped in between.",
-              "The fee is sealed and added to the debt at the draw. After the term, unpaid debt counts as short whatever the price.",
-              "A check is read by the parties first. Only an answer that moves the status is made public, and prices older than the age set in the terms are refused.",
+              "The loan is paid out only if the collateral covers the opening ratio, checked on encrypted values.",
+              "Under the call line the borrower gets a fixed time to top up. Under the liquidation line there is no wait.",
+              "Liquidation takes the debt plus the penalty at the feed price, never more than the collateral. The rest goes back.",
+              "A check is read by the two parties first. Only an answer that changes the status of the loan is made public.",
             ].map((line) => (
               <li key={line} className="flex gap-3">
                 <MinusIcon size={18} className="mt-1 shrink-0 text-peach" />

@@ -90,9 +90,17 @@ A removed or expired auditor gets no access to values created afterwards (`test_
 
 The time of every transaction is public, including sealed checks, so an observer can see how often the lender monitors the loan, but not the answers. Collateral and debt transfers are confidential ERC-7984 transfers: the token contract and the parties are visible, the amount is not.
 
+Three things in this class are worse than timing, and Calpix does not hide them.
+
+- The relationship. The two addresses of an agreement are public, so anyone who knows whose they are knows that this lender funds this borrower.
+- The status as a credit signal. `MarginCall` and `Liquidatable` next to a known address say the borrower is under stress. No number leaks, but the fact can move counterparties. Using a fresh address per loan breaks the link to the firm; the app leaves that to the user.
+- The relayer. Decryption requests go through Zama's relayer, which sees which address asks to decrypt which handle and when. It does not see plaintext.
+
 ### 11. Wrapping
 
 Calpix hides amounts inside confidential tokens. Getting in and out is public: wrapping 0.05 BNB into cWBNB is an ordinary transfer of 0.05 WBNB, and unwrapping shows the amount again. A desk that wraps exactly its collateral one block before pledging has told the world its collateral. Wrap ahead of time, in amounts that do not match one loan, and keep a working balance in the confidential token.
+
+The same holds on the way out. A lender that unwraps or sells seized collateral right after a liquidation shows how much it seized.
 
 ### 12. A draw that paid nothing
 

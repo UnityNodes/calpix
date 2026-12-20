@@ -4,12 +4,13 @@ import { ArrowRightIcon, ArrowUpRightIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { EXPLORER } from "@/lib/config";
-import { LEAVES } from "@/lib/proof";
+import { LEAVES, RUN } from "@/lib/proof";
 import { createDither, type Frame } from "./dither";
 
 const BITS: Array<0 | 1> = [0, 0, 0, 1, 0, 1];
 const PRICES = [600, 600, 600, 500, 500, 470];
-const LABEL = ["no check yet", "no check yet", "checked, result kept private", "below the call line", "covered again", "liquidated"];
+const LABEL = ["nothing published", "nothing published", "check ran, answer kept private", "published: below the call line", "published: covered again", "published: liquidated"];
+const TONE = { peach: "text-peach", tide: "text-tide", coral: "text-coral" } as const;
 
 export function BitHero() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -58,20 +59,28 @@ export function BitHero() {
   return (
     <section className="relative flex min-h-svh flex-col overflow-hidden pt-24">
       <div className="relative mx-auto flex w-full max-w-[90rem] flex-1 flex-col px-6 md:static md:px-12">
-        <div className="relative z-10 max-w-[40rem] pt-[4vh] md:pt-[8vh]">
-          <p className="font-mono text-[11px] tracking-[0.28em] text-dim uppercase">Confidential collateral escrow · BNB Chain</p>
-          <h1 className="font-display mt-6 text-[clamp(2.3rem,5.6vw,5.4rem)] leading-[0.92] font-extrabold uppercase">
-            The chain learns
+        <div className="relative z-10 max-w-[46rem] pt-[3vh] md:pt-[4vh]">
+          <p className="font-mono text-[11px] tracking-[0.28em] text-dim uppercase">For credit desks and market makers · BNB Chain</p>
+          <h1 className="font-display mt-5 text-[clamp(1.7rem,4.2vw,4rem)] leading-[0.95] font-extrabold whitespace-nowrap uppercase">
+            Margin loans
             <br />
-            <span className="text-peach">one bit.</span>
+            <span className="text-peach">
+              the market
+              <br />
+              can&apos;t read.
+            </span>
           </h1>
-          <p className="mt-7 max-w-[44ch] text-[17px] leading-relaxed text-paper/75">
-            Loan, collateral and every ratio stay encrypted with Zama FHE. A routine check publishes nothing: only the two parties
-            read its answer. One bit goes public only when the status of the loan has to move.
+          <p className="mt-6 max-w-[46ch] text-[17px] leading-relaxed text-paper/75">
+            On a public chain your collateral, your debt and your liquidation line tell every trader where you become a forced
+            seller. Calpix keeps them encrypted with Zama FHE, and the contract still runs the margin call and the liquidation.
+            The chain learns one bit: the status of the loan.
           </p>
-          <div className="mt-9 flex flex-wrap gap-3">
-            <Link href="/app" className="cx-btn cx-btn-solid">
-              Open the app <ArrowRightIcon size={16} weight="bold" />
+          <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <Link href={`/app/a/${RUN.agreement}`} className="cx-btn cx-btn-solid">
+              See a liquidated loan, no wallet <ArrowRightIcon size={16} weight="bold" />
+            </Link>
+            <Link href="/app" className="text-sm text-paper/70 underline underline-offset-4 hover:text-paper">
+              Open the app
             </Link>
           </div>
         </div>
@@ -83,12 +92,21 @@ export function BitHero() {
         />
         <div className="relative z-10 mt-auto pb-8">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
-            <div className="max-w-[46ch] bg-ink/80 p-4 md:p-5">
+            <div className="w-full max-w-[64rem] bg-ink/85 p-4 md:p-5">
               <p className="font-mono text-[10px] tracking-[0.2em] text-dim uppercase">
-                Step {leaf.n} · {leaf.title} · BNB ${PRICES[step]}
+                A real testnet loan, step {leaf.n} of 6 · {leaf.title} · BNB ${PRICES[step]}
               </p>
-              <p className="mt-2 text-paper/90">{leaf.publicSees}</p>
-              <div className="mt-2 flex flex-wrap gap-x-3">
+              <div className="mt-3 grid gap-4 md:grid-cols-2 md:gap-8">
+                <div>
+                  <p className="font-mono text-[10px] tracking-[0.2em] text-dim uppercase">A block explorer shows</p>
+                  <p className="mt-1.5 text-paper/90">{leaf.publicSees}</p>
+                </div>
+                <div>
+                  <p className="font-mono text-[10px] tracking-[0.2em] text-dim uppercase">Lender and borrower read</p>
+                  <p className={`mt-1.5 font-mono text-[14px] ${TONE[leaf.tone]}`}>{leaf.partiesSee}</p>
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-x-3">
                 {leaf.txs.map((t) => (
                   <a
                     key={t.hash}

@@ -60,6 +60,7 @@ export default function AgreementPage() {
   const feed = feedInfo(a.priceFeed);
   const bit = publicBit(a.status);
   const left = a.cureDeadline - now;
+  const ended = a.status === "Liquidated" || a.status === "Closed";
   const pub: Array<[string, React.ReactNode]> = [
     ["Lender", <Addr key="l" value={a.lender} />],
     ["Borrower", <Addr key="b" value={a.borrower} />],
@@ -80,12 +81,12 @@ export default function AgreementPage() {
     ["Collateral", TOKENS[a.collateralToken.toLowerCase()]?.label ?? short(a.collateralToken)],
     ["Loan in", TOKENS[a.debtToken.toLowerCase()]?.label ?? short(a.debtToken)],
     [
-      "Price",
+      ended ? "Price now, after the loan ended" : "Price now",
       <span key="p">
         {price.data ? dollars(price.data.usd) : "…"} <span className="text-xs text-dim">{feed.label}</span>
       </span>,
     ],
-    ["Cure window", duration(a.cureWindow)],
+    ["Time to top up after a call", duration(a.cureWindow)],
     [
       "Term",
       a.dueAt ? `${duration(a.term)}, due ${new Date(a.dueAt * 1000).toLocaleDateString("en-GB")}` : `${duration(a.term)} from the draw`,
@@ -103,16 +104,16 @@ export default function AgreementPage() {
           <h1 className="font-display mt-2 text-[clamp(3rem,9vw,6rem)] leading-none font-extrabold">#{a.id.toString()}</h1>
           <p className={`font-display mt-4 text-2xl font-bold uppercase ${statusTone(a.status)}`}>{statusLabel(a.status)}</p>
           {a.status === "MarginCall" && (
-            <p className="mt-2 font-mono text-sm text-coral">{left > 0 ? `cure window ends in ${duration(left)}` : "cure window over, check again"}</p>
+            <p className="mt-2 font-mono text-sm text-coral">{left > 0 ? `time to top up ends in ${duration(left)}` : "time to top up is over, check again"}</p>
           )}
           <p className="mt-5 max-w-[46ch] text-sm text-paper/70">
             {read?.ratio != null
               ? `Unsealed in this browser: ratio ${(read.ratio * 100).toFixed(1)}% against a call line of ${pct(read.callBps)}. The chain holds only the bit on the right.`
-              : "Everyone sees the bit on the right. The numbers behind it stay sealed until a party unseals them below."}
+              : "Everyone sees the status and the answer on the right. The amounts and ratios behind them stay encrypted; only the lender, the borrower and their auditor can decrypt them below."}
           </p>
         </div>
         <div className="relative flex flex-col justify-between border-t border-crease bg-ink/60 p-6 md:border-t-0 md:border-l">
-          <p className="font-mono text-[11px] tracking-[0.2em] text-dim uppercase">Public bit</p>
+          <p className="font-mono text-[11px] tracking-[0.2em] text-dim uppercase">Last published answer</p>
           <DitherGlyph text={bit.text} tone={bit.tone} cell={5} className="my-4 h-48 w-full md:h-56" label={`public bit ${bit.text}, ${bit.says}`} />
           <p className="font-mono text-[12px] text-dim">{bit.says}</p>
         </div>

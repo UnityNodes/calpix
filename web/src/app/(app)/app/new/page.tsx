@@ -146,7 +146,7 @@ export default function NewAgreement() {
             <Field label="Opening ratio, %" sealed hint="Collateral value over debt needed to draw.">
               <input className="cx-input" inputMode="decimal" value={form.init} onChange={set("init")} />
             </Field>
-            <Field label="Call line, %" sealed hint="Below this, a check starts the cure window.">
+            <Field label="Call line, %" sealed hint="Below this, a check starts the time to top up.">
               <input className="cx-input" inputMode="decimal" value={form.call} onChange={set("call")} />
             </Field>
             <Field
@@ -166,7 +166,7 @@ export default function NewAgreement() {
                 <option value={ADDR.chainlinkBnbUsd}>Chainlink BNB/USD</option>
               </select>
             </Field>
-            <Field label="Cure window">
+            <Field label="Time to top up after a call">
               <select className="cx-input" value={form.cure} onChange={(e) => setForm((f) => ({ ...f, cure: Number(e.target.value) }))}>
                 {CURE.map((c) => (
                   <option key={c.seconds} value={c.seconds}>
