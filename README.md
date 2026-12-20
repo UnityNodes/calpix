@@ -97,7 +97,9 @@ In Calpix the contract already holds every loan as ciphertext, so it can add the
 
 "No cap" is an encrypted maximum value, so whether a loan has a cap is itself hidden. The limits are stated in [PRIVACY.md](./PRIVACY.md), threat 14: the cap counts only Calpix loans in the same token from the same borrower address, and a lender that checks often can narrow down the borrower's other loans.
 
-We have not validated demand for this with a lender; that lenders want it is our assumption.
+This is the promise Three Arrows Capital made to Voyager in 2022. Voyager's special committee report records that 3AC said it "limits its own borrowing to 1x NAV" and "does not provide financials to lenders because there was a prior incident in which they gave their balance sheet to BlockFi, who used information gleaned from the financial document to decipher 3AC's trading strategies and copied them" ([report](https://cases.stretto.com/public/x193/11753/PLEADINGS/1175302142380000000066.pdf), Exhibit A, p. 38 of 70). Voyager lent without seeing that limit. The same report lists more than twenty other lenders to 3AC (section 9). The borrower offered a cap on its total borrowing and gave privacy as the reason it could not prove it. A Calpix cap is that promise, checked by the contract, with no balance sheet shown to anyone.
+
+It would only have caught loans held in the same contract; 3AC borrowed off chain and mostly unsecured. No lender has told us it would use this. That part is our assumption.
 
 ## Why checks are sealed
 
