@@ -118,7 +118,7 @@ What the lender learns: one bit per check, "the total is above my cap". It knows
 
 What the public learns: nothing new in a single agreement. Across agreements the timing can be read: a margin call on one loan right after a draw on another, with no price move, suggests a cap. Whether an agreement has a cap at all is not visible; "no cap" is an encrypted maximum value.
 
-A lender with several agreements, each with its own cap, gets one comparison point per agreement, so every cap the borrower accepts is a probe of its total. The borrower reads each cap before accepting and can refuse.
+A lender with several agreements, each with its own cap, gets one comparison point per agreement, so every cap the borrower accepts is a probe of its total. A lender cannot make such a point alone: a check needs an Active agreement, which needs the borrower to accept the terms and draw the loan. The borrower reads each cap before accepting and can refuse. How often a lender checks is not limited on chain; the keeper in `ops/` checks every ten minutes by default.
 
 A breach is an event of default. More collateral does not cure it, only repaying some lender does, and if the breach outlasts the cure window the loan can be liquidated with the penalty even though it is fully covered. Once the lender has started the seizure, the answer computed at that moment stands: repaying another lender after `liquidate` does not undo it, the same way a top-up is refused once a seizure is live.
 
@@ -126,7 +126,7 @@ The total is kept in 128 bits and "no cap" is the largest 64-bit value, so a bor
 
 What the cap does not see: loans outside Calpix, loans in another token, and loans taken from another address. A borrower with a second address escapes it, so the lender has to know which addresses belong to the firm, as it does off-chain.
 
-Tests: `test_covenant_drawPaysNothingWhenTotalBorrowingWouldExceedTheCap`, `test_covenant_borrowingElsewhereOpensAMarginCallOnACoveredLoan`, `test_covenant_repayingAnotherLenderCuresTheCall`, `test_covenant_toppingUpCollateralDoesNotCureABreach`, `test_covenant_onlyTheBorrowerReadsTheTotal`, `test_covenant_capIsReadByThePartiesOnly`, `test_covenant_auditorReadsTheCap`, `test_covenant_aStartedSeizureIsFinalEvenIfAnotherLoanIsRepaid`, `test_covenant_aLoanInAnotherTokenIsNotCounted`.
+Tests: `test_covenant_drawPaysNothingWhenTotalBorrowingWouldExceedTheCap`, `test_covenant_borrowingElsewhereOpensAMarginCallOnACoveredLoan`, `test_covenant_repayingAnotherLenderCuresTheCall`, `test_covenant_toppingUpCollateralDoesNotCureABreach`, `test_covenant_onlyTheBorrowerReadsTheTotal`, `test_covenant_capIsReadByThePartiesOnly`, `test_covenant_auditorReadsTheCap`, `test_covenant_aStartedSeizureIsFinalEvenIfAnotherLoanIsRepaid`, `test_covenant_aLoanInAnotherTokenIsNotCounted`, `test_probe_aLenderCannotTestTheTotalWithoutTheBorrowerAcceptingAndDrawing`.
 
 ## What Calpix trusts
 

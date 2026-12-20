@@ -1251,4 +1251,47 @@ contract CalpixEscrowTest is TestFhevm {
         console2.log("HCU liquidation bit", getHCU(escrow.pendingResult(id)));
         assertGt(checkHcu, 0);
     }
+
+    function test_probe_aLenderCannotTestTheTotalWithoutTheBorrowerAcceptingAndDrawing() public {
+        _activeFrom(lender, type(uint64).max);
+        EncryptedInput memory e;
+        opener = secondLender;
+        totalCap = 1;
+        e = _enc(INIT_BPS, CALL_BPS, LIQ_BPS);
+        opener = lender;
+        totalCap = type(uint64).max;
+        CalpixEscrow.OpenParams memory p = CalpixEscrow.OpenParams({
+            borrower: borrower.addr,
+            auditor: address(0),
+            auditorUntil: 0,
+            collateralToken: address(cBNB),
+            debtToken: address(cUSD),
+            priceFeed: address(feed),
+            cureWindow: CURE,
+            term: TERM,
+            maxPriceAge: 1 days,
+            penaltyBps: PENALTY_BPS
+        });
+        vm.prank(secondLender.addr);
+        uint256 probe = escrow.open(
+            p,
+            e.externalEuint64At(0),
+            e.externalEuint64At(1),
+            e.externalEuint64At(2),
+            e.externalEuint64At(3),
+            e.externalEuint64At(4),
+            e.externalEuint64At(5),
+            e.inputProof()
+        );
+        vm.prank(secondLender.addr);
+        vm.expectRevert(CalpixEscrow.WrongStatus.selector);
+        escrow.requestCheck(probe, CalpixEscrow.Check.Call);
+
+        bytes32 termsHash = escrow.termsHashOf(probe);
+        vm.prank(borrower.addr);
+        escrow.accept(probe, termsHash);
+        vm.prank(secondLender.addr);
+        vm.expectRevert(CalpixEscrow.WrongStatus.selector);
+        escrow.requestCheck(probe, CalpixEscrow.Check.Call);
+    }
 }

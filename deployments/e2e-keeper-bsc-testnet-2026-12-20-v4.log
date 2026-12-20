@@ -1,0 +1,47 @@
+11:34:31 demo price → $600          0xa51277544c03711c62e16f2ed00d16025001c115649f442890f18c91bde603b4 gas 35062
+11:34:51 open (demo feed, 120 s cure) 0x9f428b00fbe5548ef7cc835c9d6b11990c0af9fd57f633ff138868adc0380cd4 gas 1518897
+11:34:51 agreement #10: $10 against 0.03 cWBNB; from here on nobody presses a button, the keeper acts for the lender
+11:34:57 accept (bound to terms hash) 0xe07f83fe0caa28ab45778aafe412bc88351e130810e5c149e098abd0ce97b252 gas 325986
+11:35:16 postCollateral             0x032ed1920486168735c4e2f0c124f25739ed2d9176f4bffc043461ef303a41c5 gas 736337
+11:35:21 draw                       0x95ab209c6403bb6ff46b7ec383e3fe1f104f5aece8a70e7b70ed1d580b8026da gas 966896
+11:35:21 status Active
+11:35:21 --- keeper round for #10 ---
+    keeper | 11:35:24 keeper for lender 0x750a2A101026e9329C8fe77d3c7752F9B4555ec5, every 0 s per agreement, agreement #10 only
+    keeper | 11:35:24 #10: Active, routine sealed check
+    keeper | 11:35:29 requestCheck(Call)         0x8c6a992d588b036b971020256395fc2ed8c5288c4aacb5d0666e5c0f3afda3e2 gas 444146
+    keeper | 11:35:37 sealed bit = false, read by 0x750a2A only (7827 ms)
+    keeper | 11:35:38 nothing to act on, the bit stays sealed and status stays Active
+    keeper | 11:35:38 #10: status Active
+    keeper | 11:35:38 status Active
+11:35:44 demo price → $470          0xc7d836a77bfba0409746acbc1caeb7b053829071a1d3c41aa8fdfec741eccc35 gas 37862
+11:35:44 --- keeper round for #10 ---
+    keeper | 11:35:46 keeper for lender 0x750a2A101026e9329C8fe77d3c7752F9B4555ec5, every 0 s per agreement, agreement #10 only
+    keeper | 11:35:47 #10: Active, routine sealed check
+    keeper | 11:35:52 requestCheck(Call)         0xa131dbbaa6dffff00380c9646645ad946fd545d945c1693086e17d962de1815c gas 410017
+    keeper | 11:35:57 sealed bit = true, read by 0x750a2A only (4597 ms)
+    keeper | 11:36:02 publish                    0xf0de9b72b96c6c0459da6811919da587715799340ba832f748f06a4a40e1415f gas 110111
+    keeper | 11:36:05 public bit = true (2316 ms via relayer)
+    keeper | 11:36:10 settle                     0x7a12087016408b47e9e227284e418721f09da1e43b6f36e844c54e74e2180a61 gas 382631
+    keeper | 11:36:10 #10: status MarginCall
+    keeper | 11:36:11 status MarginCall
+11:36:11 borrower does not top up; waiting 125 s for the cure window
+11:38:22 demo price → $470          0x403c2a1ec46a65241d480e557f9837cc63d77dd5709d8c3fb68b4aa95519cb2a gas 35062
+11:38:22 --- keeper round for #10 ---
+    keeper | 11:38:24 keeper for lender 0x750a2A101026e9329C8fe77d3c7752F9B4555ec5, every 0 s per agreement, agreement #10 only
+    keeper | 11:38:25 #10: cure window closed, checking again
+    keeper | 11:38:30 requestCheck(Call)         0x8f66200e1c9afa072769bd788a5eb3ef013cdf6e7df12bf9c4b024e178c07218 gas 444146
+    keeper | 11:38:35 sealed bit = true, read by 0x750a2A only (4615 ms)
+    keeper | 11:38:40 publish                    0x9c5bbb6057e50f410c6b74ab68c2188c3afcbe16ed438cb335d82ed60bc09ad5 gas 110111
+    keeper | 11:38:43 public bit = true (2483 ms via relayer)
+    keeper | 11:38:48 settle                     0x4456fbad55e512c3e959b60c846c589fd342eea2218b1fa02831192af87b6693 gas 380319
+    keeper | 11:38:48 #10: status Liquidatable
+    keeper | 11:38:49 status Liquidatable
+11:38:49 --- keeper round for #10 ---
+    keeper | 11:38:51 keeper for lender 0x750a2A101026e9329C8fe77d3c7752F9B4555ec5, every 0 s per agreement, agreement #10 only
+    keeper | 11:38:51 #10: Liquidatable, liquidating
+    keeper | 11:38:57 liquidate                  0x1693e481eae6e490c1473e0b7299a74902480c92114dbbaabaa59733a8258e2e gas 706518
+    keeper | 11:39:05 public bit = true (8587 ms via relayer)
+    keeper | 11:39:11 settle                     0x55ab242baf6b827183214df6408511869821f6e03bd31d4680d33f55d978f275 gas 1336825
+    keeper | 11:39:11 #10: status Liquidated
+    keeper | 11:39:12 status Liquidated
+11:39:12 KEEPER E2E OK

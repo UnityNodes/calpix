@@ -28,7 +28,7 @@ A lender can also cap what the borrower owes to all Calpix lenders together. It 
 |---|---|
 | Use case | [Who it is for](#who-it-is-for), [Why this needs FHE](#why-this-needs-fhe), [A cap on total borrowing](#a-cap-on-total-borrowing): a check across lenders that no custodian can run |
 | Confidentiality design | [PRIVACY.md](./PRIVACY.md): 14 threats, each with a test; `test_probe_publishedBitsBracketTheCallPrice` against `test_probe_sealedBitsLeaveTheCallPriceUnknown` |
-| Functionality | 83 tests in CI; five agreements run end to end on BSC testnet through Zama's relayer and KMS, logs in [`deployments/`](./deployments) |
+| Functionality | 84 tests in CI; five agreements run end to end on BSC testnet through Zama's relayer and KMS, logs in [`deployments/`](./deployments) |
 | UX | [calpix.unitynodes.com/app](https://calpix.unitynodes.com/app); agreement pages readable without a wallet, with a public timeline |
 | Mainnet readiness | [Path to mainnet](#path-to-mainnet), [Cost](#cost), [Known limits](#known-limits), [`docs/slither.txt`](./docs/slither.txt), [SECURITY.md](./SECURITY.md) |
 
@@ -187,7 +187,7 @@ forge soldeer install
 forge test
 ```
 
-83 tests. They run with `isolate = true`, so every call is its own transaction, as on chain. CI runs them on every push, together with the web type check, lint and build ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)).
+84 tests. They run with `isolate = true`, so every call is its own transaction, as on chain. CI runs them on every push, together with the web type check, lint and build ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)).
 
 End to end on BSC testnet. Copy `.env.example` to `.env` and fill in three funded testnet keys; the lender needs about 0.01 tBNB for gas, the borrower about 0.05 tBNB for gas and collateral.
 
@@ -196,6 +196,9 @@ cd ops && npm ci
 set -a && . ../.env && set +a
 node e2e.mjs
 node e2e-liquidation.mjs
+node e2e-covenant.mjs
+node e2e-keeper.mjs
+node keeper.mjs            # watch all of the lender's agreements; --once, --id N, --every SECONDS
 ```
 
 Web app:
@@ -212,9 +215,11 @@ The same bytecode runs on BSC mainnet: `ZamaMultiChainConfig` selects Zama's BSC
 
 - Price: Chainlink BNB/USD on BSC mainnet, [`0x0567F2323251f0Aab15c8dFb1967E4e8A7D42aeE`](https://bscscan.com/address/0x0567F2323251f0Aab15c8dFb1967E4e8A7D42aeE). The demo feeds exist only on testnet. Each agreement sets the oldest price it accepts, at most one day, and the contract refuses non-positive answers.
 - Tokens: any ERC-7984 pair, for example an OpenZeppelin wrapper over WBNB for collateral and a confidential stablecoin for debt. Decimals may differ by up to five places; the contract scales them.
-- Keeper: today a party starts each check. Production needs a watcher run by the lender, or by both sides, that checks on every price move and publishes only when the bit is actionable.
+- Keeper: [`ops/keeper.mjs`](./ops/keeper.mjs) runs with the lender's key. It runs a sealed check on each of the lender's agreements every ten minutes, publishes a bit only when the status has to move, starts a liquidation once the cure window has closed, and settles any published answer left waiting. On 2026-12-20 it took agreement #10 from a routine check to a margin call, through the closed window, to liquidation with no one pressing a button ([log](./deployments/e2e-keeper-bsc-testnet-2026-12-20-v4.log)). For mainnet it still needs to run on every price update rather than on a timer, and to run as a service with alerts.
 
 Done since the first version: a sealed flat fee, a term with a due date, terms bound to a hash at acceptance, per-agreement price age, token decimals. A separate review pass of the contract (an AI code review run without the author's context, not an audit by a firm) found two medium issues (a parked check could delay a liquidation; an auditor could be swapped before acceptance); both are fixed and tested. Slither runs in CI and fails the build on anything of high severity; it reports none in `CalpixEscrow`. What it does report is timestamp comparisons, events after external calls, and ignored return values of `FHE.allow`; the full output is in [`docs/slither.txt`](./docs/slither.txt).
+
+Test coverage is not measured: `forge coverage` cannot compile Zama's fhevm-forge host contracts (stack too deep with coverage instrumentation, with or without `--ir-minimum`).
 
 Not done yet: an external audit, interest that accrues over time, an allowlist of tokens and feeds, and a second oracle for when the feed stalls during a cure window.
 

@@ -32,6 +32,8 @@ export const escrowAbi = [
   "function liquidate(uint256)",
   "function cureDeadlineOf(uint256) view returns (uint64)",
   "function agreementCount() view returns (uint256)",
+  "function termsOf(uint256) view returns ((address lender,address borrower,address collateralToken,address debtToken,address priceFeed,uint32 cureWindow,uint32 term,uint32 maxPriceAge,uint16 penaltyBps,uint64 collateralScale,uint64 debtScale))",
+  "function pendingOf(uint256) view returns (uint8,uint64,uint64)",
   "function statusOf(uint256) view returns (uint8)",
   "function pendingResult(uint256) view returns (bytes32)",
   "function collateralOf(uint256) view returns (bytes32)",
