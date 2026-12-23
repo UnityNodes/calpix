@@ -30,14 +30,14 @@ The same preflight against testnet (`node preflight.mjs testnet`) passes, with o
 
 ## The live run
 
-[`ops/live.mjs`](../ops/live.mjs) lets a visitor of `/app/live` walk a loan without a wallet. It holds two testnet wallets of its own (a lender and a borrower, in `.env.live`, separate from the keeper's lender so their nonces never collide), listens on localhost only, and the app's `/api/live` route passes the button presses on. One run at a time; three starts per hour per address and forty per day; a run left alone for four minutes, or older than fifteen, is repaid and closed by the runner. Ciphertexts for the next run are prepared in a worker thread while nobody is running.
+On `/app/live` the visitor's browser makes a lender and a borrower key, mints and wraps its own test tokens, encrypts and signs every step. The server holds no party key. [`ops/live.mjs`](../ops/live.mjs) is a faucet: it listens on localhost only, the app's `/api/live/grant` route passes requests on, and each request sends test BNB for gas to two addresses that have never been used (0.002 to the lender, 0.0054 to the borrower, which also covers its collateral). Three grants per hour per address and thirty per day. At the end of a run the browser sends unspent BNB back; a finished run costs the pool about 0.0045 BNB, most of it the collateral that stays wrapped.
 
 | Symptom | What it means | What to do |
 |---|---|---|
-| Page says the live run is offline | The runner is down or not answering | `systemctl status calpix-live`, `journalctl -u calpix-live`. The recorded runs keep working. |
-| Page says the demo wallets are out of test BNB | The lender holds under 0.004 BNB or the borrower under 0.003 | Send test BNB to the two addresses that `node live-setup.mjs` prints, or run it again with the main `.env` loaded: it tops both up from the deployer. |
-| Alert "live run could not be closed" | The cleanup of an abandoned run failed | The demo stays usable. Read the agreement's status in the app; the borrower wallet can repay and close it by hand, and its collateral stays in the escrow until then. |
-| A step shows "Stopped" | An RPC or relayer call failed in the middle | The visitor presses the same button; finished transactions are not sent twice. |
+| Page says the demo cannot hand out test funds | The faucet is down or not answering | `systemctl status calpix-live`, `journalctl -u calpix-live`. The recorded runs keep working. |
+| Page says the demo is out of test BNB | One of the two gas wallets holds under 0.008 BNB | Run `node live-setup.mjs` with the main `.env` loaded: it tops both up from the deployer to 0.15 BNB each (`LIVE_LENDER_GAS`, `LIVE_BORROWER_GAS` set other targets). Stop the keeper meanwhile. |
+| Visitor is told their address started several runs | Three grants in the last hour from one address | Wait an hour. The count is in `/var/lib/calpix-live/state.grants.json`. |
+| A step shows "Stopped" | An RPC or relayer call failed in the visitor's browser | The visitor presses the same button; finished parts are kept. "Start over with new wallets" always works. |
 
 ## The price feed stops
 

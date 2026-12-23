@@ -41,18 +41,26 @@ function injected(user: `0x${string}`) {
   return createWalletClient({ account: user, chain: bscTestnet, transport: custom(window.ethereum) });
 }
 
-export async function encrypt64(user: `0x${string}`, values: bigint[]) {
-  const sdk = sdkFor(injected(user));
-  const { encryptedValues, inputProof } = await sdk.encrypt({
+export async function encrypt64With(wallet: WalletClient, values: bigint[], contract: `0x${string}` = ADDR.escrow) {
+  if (!wallet.account) throw new Error("Connect a wallet first");
+  const { encryptedValues, inputProof } = await sdkFor(wallet).encrypt({
     values: values.map((value) => ({ type: "euint64", value })),
-    contractAddress: ADDR.escrow,
-    userAddress: user,
+    contractAddress: contract,
+    userAddress: wallet.account.address,
   });
   return { handles: [...encryptedValues] as `0x${string}`[], proof: inputProof as `0x${string}` };
 }
 
+export function encrypt64(user: `0x${string}`, values: bigint[]) {
+  return encrypt64With(injected(user), values);
+}
+
+export function localWallet(key: `0x${string}`) {
+  return createWalletClient({ account: privateKeyToAccount(key), chain: bscTestnet, transport: http(RPC_URL) });
+}
+
 export function demoAuditorWallet() {
-  return createWalletClient({ account: privateKeyToAccount(DEMO_AUDITOR.key), chain: bscTestnet, transport: http(RPC_URL) });
+  return localWallet(DEMO_AUDITOR.key);
 }
 
 export type Sealed = { handle: `0x${string}`; contract: `0x${string}` };
@@ -71,8 +79,8 @@ export async function unseal(wallet: WalletClient, items: Sealed[]) {
   );
 }
 
-export async function revealBit(handle: `0x${string}`) {
-  const sdk = [...sdks.values()][0] ?? sdkFor(injected(await firstAccount()));
+export async function revealBit(handle: `0x${string}`, wallet?: WalletClient) {
+  const sdk = wallet ? sdkFor(wallet) : ([...sdks.values()][0] ?? sdkFor(injected(await firstAccount())));
   const res = await sdk.decryption.decryptPublicValues([handle]);
   if (!(handle in res.clearValues)) throw new Error("Zama's relayer returned no value for the published bit. Try again.");
   return { result: Boolean(res.clearValues[handle]), proof: res.decryptionProof as `0x${string}` };

@@ -12,7 +12,7 @@ Margin loans the market can't read: a bilateral loan escrow on BNB Chain where t
 
 ## Judge's path, no wallet
 
-1. Open the [live run](https://calpix.unitynodes.com/app/live) and press the buttons. Two demo wallets on our server, a lender and a borrower, send real transactions on BSC testnet: open with encrypted terms, post collateral and draw, a sealed check that publishes nothing, a price drop that turns one bit public and starts a margin call. Then you choose: top up and repay, or stay silent and watch the liquidation. Each step links its transactions and says what each side learned; "Decrypt as the public demo auditor" shows the real numbers at any step. About three minutes, one visitor at a time. If it is busy or the demo wallets are out of test BNB, the recorded runs below show the same flow.
+1. Open the [live run](https://calpix.unitynodes.com/app/live) and press the buttons. Your browser generates two wallets, a lender and a borrower, encrypts every amount itself and signs every transaction on BSC testnet; our server only sends the two addresses test BNB for gas. You open a loan with encrypted terms, post collateral and draw, run a sealed check that publishes nothing, then drop the price so that one bit turns public and starts a margin call. Then you choose: top up and repay, or stay silent and watch the liquidation. Each step links its transactions and says what each side learned, and you can decrypt the numbers as the lender, as the borrower, or as the public demo auditor. About four minutes, any number of visitors at once. If the demo is out of test BNB, the recorded runs below show the same flow.
 2. Open [agreement #2](https://calpix.unitynodes.com/app/a/2). The page shows what anyone can see: the parties, the tokens, the status Liquidated. Every amount is a locked ciphertext.
 3. Scroll to "What the chain saw". It lists every event of that loan, 26 of them including the two that added the demo auditor, with what each one revealed, and links each to BscScan. Open any of them and look for an amount; there is none.
 4. On the same page press "No wallet? Decrypt as the public demo auditor". The borrower granted read access on #2 and #3 to a testnet account whose key is published in [`deployments/bsc-testnet.json`](./deployments/bsc-testnet.json); the browser signs with it and Zama's KMS decrypts the real ciphertexts: $10 principal, $0.10 fee, lines at 174 / 153 / 143%. Debt and collateral read zero because the loan has ended; "Show the values during the loan" then shows them as recorded mid-loan, including the 0.022563 cWBNB seized. The demo auditor can read and nothing else.
@@ -26,8 +26,8 @@ Margin loans the market can't read: a bilateral loan escrow on BNB Chain where t
 |---|---|
 | Use case | [Who it is for](./docs/USE-CASE.md), [Why this needs FHE](#why-this-needs-fhe), [A cap on total borrowing](#a-cap-on-total-borrowing-across-lenders): a check across lenders that no custodian can run |
 | Confidentiality design | [PRIVACY.md](./PRIVACY.md): 14 threats; each one the contract can stop names its test, and the two it cannot (metadata, wrapping) are stated as limits; `test_probe_publishedBitsBracketTheCallPrice` against `test_probe_sealedBitsLeaveTheCallPriceUnknown`; CI scans 71 live escrow transactions for 18 known amounts and finds none ([`scripts/scan-plaintext.mjs`](./scripts/scan-plaintext.mjs)) |
-| Functionality | 95 tests in CI; six agreements run end to end by script on BSC testnet through Zama's relayer and KMS, every transaction in [docs/RUNS.md](./docs/RUNS.md); a [live run](https://calpix.unitynodes.com/app/live) that any visitor drives to a repayment or a liquidation |
-| UX | [Live run](https://calpix.unitynodes.com/app/live): the whole loan in six buttons with no wallet; [the app](https://calpix.unitynodes.com/app) for your own wallet; agreement pages readable without a wallet, with a public timeline |
+| Functionality | 95 tests in CI; six agreements run end to end by script on BSC testnet through Zama's relayer and KMS, every transaction in [docs/RUNS.md](./docs/RUNS.md); a [live run](https://calpix.unitynodes.com/app/live) in which any visitor's browser holds both keys and signs a loan through to a repayment or a liquidation |
+| UX | [Live run](https://calpix.unitynodes.com/app/live): the whole loan in seven buttons with no wallet extension, encrypted and signed in the visitor's own browser; [the app](https://calpix.unitynodes.com/app) for your own wallet; agreement pages readable without a wallet, with a public timeline |
 | Mainnet readiness | [Path to mainnet](#path-to-mainnet), [Cost](./docs/COSTS.md), [Known limits](#known-limits), [`docs/slither.txt`](./docs/slither.txt), [SECURITY.md](./SECURITY.md) |
 
 ## Why this needs FHE
@@ -120,7 +120,7 @@ Both contracts are verified on Sourcify: [CalpixEscrow](https://repo.sourcify.de
 | [#3](https://calpix.unitynodes.com/app/a/3), [#4](https://calpix.unitynodes.com/app/a/4), [#5](https://calpix.unitynodes.com/app/a/5) | Two lenders and a cap on total borrowing | [e2e-covenant](./deployments/e2e-covenant-bsc-testnet-2026-12-23-v6.log) |
 | [#6](https://calpix.unitynodes.com/app/a/6) | The keeper takes a loan from a routine check to liquidation with nobody pressing a button | [e2e-keeper](./deployments/e2e-keeper-bsc-testnet-2026-12-23-v6.log) |
 
-Agreements from #7 on are opened by visitors through the [live run](https://calpix.unitynodes.com/app/live): [`ops/live.mjs`](./ops/live.mjs) holds two demo wallets and walks one loan at a time when someone presses the buttons, with the demo auditor named in the terms so every step can be decrypted in the browser. A run that is abandoned is repaid and closed by the runner.
+Agreements from #12 on are opened by visitors through the [live run](https://calpix.unitynodes.com/app/live). The browser makes the lender and borrower keys, mints and wraps its own test tokens, and signs every step; [`ops/live.mjs`](./ops/live.mjs) is a faucet that sends each pair of fresh addresses test BNB for gas and nothing else. The demo auditor is named in the terms so an outsider can decrypt each step too. Agreements #7 to #11 come from an earlier version in which two wallets on our server signed.
 
 Every transaction, with ratios and links, is in [docs/RUNS.md](./docs/RUNS.md). Gas and FHE cost are in [docs/COSTS.md](./docs/COSTS.md).
 
@@ -155,7 +155,7 @@ node keeper.mjs            # tends all of the lender's agreements; --once, --id 
 node preflight.mjs mainnet # needs no key
 ```
 
-The live run is its own service: `node live-setup.mjs` creates and funds two more testnet wallets in `.env.live`, and `node live.mjs` (unit in [`ops/systemd/`](./ops/systemd)) serves the steps to the app on localhost. Its state machine has its own tests: `node --test ops/live/machine.test.mjs`.
+The live run needs one small service: `node live-setup.mjs` creates and funds two gas wallets in `.env.live`, and `node live.mjs` (unit in [`ops/systemd/`](./ops/systemd)) hands out gas on localhost, with a limit per address and per day. Its limiter has its own tests: `node --test ops/live/limiter.test.mjs`.
 
 The app is Next.js with wagmi and viem; encryption, private reads and public reveals run in the browser through Zama's `@zama-fhe/sdk` 3.9. The scripts in `ops/` use `@zama-fhe/relayer-sdk/node`, which Zama has since deprecated in favour of the same SDK; moving them is on the list below.
 

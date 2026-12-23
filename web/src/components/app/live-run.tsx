@@ -1,57 +1,51 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRightIcon, CheckIcon, CircleNotchIcon, PlayIcon, XIcon } from "@phosphor-icons/react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { ArrowUpRightIcon, CheckIcon, CircleNotchIcon, KeyIcon, PlayIcon, XIcon } from "@phosphor-icons/react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import { privateKeyToAddress } from "viem/accounts";
 import { DitherGlyph } from "@/components/bit/glyph";
 import { publicBit } from "@/components/bit/status-bit";
 import { PublicTimeline } from "@/components/app/public-timeline";
 import { SealedBook } from "@/components/app/sealed-book";
 import { StatusStrip, statusLabel, statusTone } from "@/components/app/status-strip";
 import { Numeral } from "@/components/glyphs";
-import { readPrice } from "@/lib/chain";
+import { publicClient, readPrice } from "@/lib/chain";
 import { EXPLORER } from "@/lib/config";
-import { dollars } from "@/lib/format";
+import { dollars, short } from "@/lib/format";
 import { useAgreement } from "@/lib/hooks";
+import { FLOW, walletsOf, type Action, type Item } from "@/lib/self-run";
+import { useSelfRun } from "@/lib/use-self-run";
 
-type Action = "start" | "fund" | "check" | "drop" | "topup" | "lapse" | "repay";
-type Item = { key: string; label: string; state: "todo" | "running" | "done" | "failed"; hash?: string; said?: string };
-type View = {
-  stage: string | null;
-  id: number | null;
-  busy: string | null;
-  mine: boolean;
-  error: string | null;
-  cureDeadline: number | null;
-  steps: Array<{ action: string; items: Item[] }>;
-  next: string[];
-  blocked: string | null;
-  count: number;
-};
-type Offline = { offline: true; error: string };
 type Row = { action: Action; title: string; button: string; about: string; takes: string };
+type Pool = { open: boolean; count: number } | { offline: true; error: string };
 
-const BUSY_POLL_MS = 1500;
-const LIVE_POLL_MS = 4000;
-const IDLE_POLL_MS = 12_000;
-const ENDED = ["closed", "liquidated", "cancelled", "stuck"];
+const POOL_POLL_MS = 30_000;
+const ENDED = ["closed", "liquidated"];
 const BIT_STEPS = ["settle", "seize"];
-const HOUSEKEEPING = "reset";
+const TX_HASH = /^0x[0-9a-f]{64}$/i;
 
+const WALLETS: Row = {
+  action: "wallets",
+  title: "Make two wallets in this browser",
+  button: "Make the wallets",
+  about: "Your browser generates a lender key and a borrower key. Our server never sees them: it only sends both addresses test BNB for gas. The wallets mint and wrap their own test tokens.",
+  takes: "about 30 s",
+};
 const OPENING: Row[] = [
   {
     action: "start",
     title: "Open the loan",
     button: "Open the loan",
-    about: "The lender offers 10 cUSDC against cWBNB: opening ratio 174%, call line 153%, liquidation line 143%. Every one of those numbers is encrypted before it leaves the lender.",
-    takes: "about 10 s",
+    about: "The lender offers 1 cUSDC against cWBNB: opening ratio 174%, call line 153%, liquidation line 143%. Every one of those numbers is encrypted in this tab before it is sent.",
+    takes: "about 20 s",
   },
   {
     action: "fund",
     title: "Post collateral and draw",
     button: "Post collateral and draw",
-    about: "The borrower locks 0.03 cWBNB and takes the loan. The escrow compares the two without seeing either amount.",
+    about: "The borrower locks 0.003 cWBNB and takes the loan. The escrow compares the two without seeing either amount.",
     takes: "about 10 s",
   },
   {
@@ -73,7 +67,7 @@ const TOP_UP: Row = {
   action: "topup",
   title: "Top up",
   button: "Top up as the borrower",
-  about: "The borrower adds 0.004 cWBNB and proves the cure with a new check.",
+  about: "The borrower adds 0.0004 cWBNB and proves the cure with a new check.",
   takes: "about 25 s",
 };
 const LAPSE: Row = {
@@ -87,14 +81,14 @@ const REPAY: Row = {
   action: "repay",
   title: "Repay and close",
   button: "Repay and close",
-  about: "The borrower repays 10.10 cUSDC. One public bit says the debt is zero and the collateral goes back.",
+  about: "The borrower repays 1.01 cUSDC. One public bit says the debt is zero and the collateral goes back.",
   takes: "about 15 s",
 };
 
-async function readLive(): Promise<View | Offline> {
-  const res = await fetch("/api/live", { cache: "no-store" });
+async function readPool(): Promise<Pool> {
+  const res = await fetch("/api/live/grant", { cache: "no-store" });
   const body = await res.json();
-  if (!res.ok && res.status !== 503) throw new Error("live");
+  if (!res.ok && res.status !== 503) throw new Error("pool");
   return body;
 }
 
@@ -119,7 +113,7 @@ function Items({ items }: { items: Item[] }) {
             {i.state === "todo" && <span className="block size-2 translate-x-[3px] translate-y-[3px] border border-crease" />}
           </span>
           <span className={i.state === "failed" ? "text-coral" : i.state === "todo" ? "text-dim" : "text-paper/90"}>{i.label}</span>
-          {i.hash ? (
+          {i.hash && TX_HASH.test(i.hash) ? (
             <a href={`${EXPLORER}/tx/${i.hash}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-[11px] text-dim hover:text-peach">
               {i.hash.slice(0, 10)}
               <ArrowUpRightIcon size={11} />
@@ -141,38 +135,11 @@ function Tag({ tone, children }: { tone: string; children: React.ReactNode }) {
 export function LiveRun() {
   const qc = useQueryClient();
   const now = useNow();
-  const [refusal, setRefusal] = useState<string | null>(null);
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ["live"],
-    queryFn: readLive,
-    refetchInterval: (q) => {
-      const v = q.state.data;
-      if (!v || "offline" in v) return IDLE_POLL_MS;
-      if (v.busy) return BUSY_POLL_MS;
-      return v.stage !== null && !ENDED.includes(v.stage) ? LIVE_POLL_MS : IDLE_POLL_MS;
-    },
-  });
-  const act = useMutation({
-    mutationFn: async (action: string) => {
-      const res = await fetch("/api/live", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action }) });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error ?? "The step was refused. Try again.");
-      return body as View;
-    },
-    onMutate: () => setRefusal(null),
-    onSuccess: (view) => qc.setQueryData(["live"], view),
-    onError: (e) => {
-      setRefusal(e.message);
-      qc.invalidateQueries({ queryKey: ["live"] });
-    },
-  });
-
-  const view = data && !("offline" in data) ? data : null;
-  const offline = data && "offline" in data ? data : null;
-  const over = view ? view.stage !== null && ENDED.includes(view.stage) : false;
-  const shown = view && (view.mine || !over) ? view : null;
-  const id = shown?.id ?? null;
-  const beat = `${view?.busy ?? ""}:${view?.stage ?? ""}:${view?.steps.reduce((n, s) => n + s.items.filter((i) => i.state === "done").length, 0) ?? 0}`;
+  const { run, busy, act, reset } = useSelfRun();
+  const pool = useQuery({ queryKey: ["live-pool"], queryFn: readPool, refetchInterval: POOL_POLL_MS });
+  const id = run.id;
+  const over = run.stage !== null && ENDED.includes(run.stage);
+  const beat = `${busy ?? ""}:${run.stage ?? ""}:${run.done.length}`;
 
   useEffect(() => {
     qc.invalidateQueries({ queryKey: ["agreement"] });
@@ -180,6 +147,18 @@ export function LiveRun() {
     qc.invalidateQueries({ queryKey: ["price"] });
   }, [beat, qc]);
 
+  const parties = useMemo(
+    () => (run.keys ? { lender: privateKeyToAddress(run.keys.lender), borrower: privateKeyToAddress(run.keys.borrower) } : null),
+    [run.keys],
+  );
+  const readers = useMemo(() => {
+    if (!run.keys) return [];
+    const wallets = walletsOf(run);
+    return [
+      { label: "lender", wallet: wallets.lender },
+      { label: "borrower", wallet: wallets.borrower },
+    ];
+  }, [run]);
   const agreement = useAgreement(BigInt(id ?? 0));
   const a = id && agreement.data && agreement.data.status !== "None" ? agreement.data : null;
   const price = useQuery({
@@ -188,30 +167,31 @@ export function LiveRun() {
     refetchInterval: 10_000,
     queryFn: () => readPrice(a!.priceFeed),
   });
+  const sent = useQuery({
+    queryKey: ["live-sent", parties?.lender, run.stage],
+    enabled: over && Boolean(parties),
+    queryFn: async () => {
+      const counts = await Promise.all([parties!.lender, parties!.borrower].map((address) => publicClient.getTransactionCount({ address })));
+      return counts[0] + counts[1];
+    },
+  });
 
   const status = a?.status ?? "None";
   const bit = publicBit(status);
-  const stepOf = (action: string) => shown?.steps.find((s) => s.action === action);
-  const took = stepOf("lapse") ? "lapse" : stepOf("topup") ? "topup" : null;
-  const rows: Row[] = [...OPENING, ...(took === "lapse" ? [LAPSE] : took === "topup" ? [TOP_UP, REPAY] : [])];
-  const fork = shown && !took && shown.stage === "called";
-  const pressable = (action: string) => Boolean(view?.next.includes(action)) && !act.isPending && !view?.busy;
-  const left = shown?.cureDeadline ? shown.cureDeadline - now : null;
-  const done = shown?.steps.flatMap((s) => (s.action === "cleanup" ? [] : s.items)).filter((i) => i.state === "done") ?? [];
-  const sent = done.filter((i) => i.hash && i.key !== HOUSEKEEPING).length;
-  const bits = done.filter((i) => BIT_STEPS.includes(i.key)).length;
-  const fresh = !shown || shown.stage === null || over;
-  const startLabel = over && view?.mine ? "Run it again" : OPENING[0].button;
+  const took: Action | null = run.steps.lapse ? "lapse" : run.steps.topup ? "topup" : null;
+  const rows: Row[] = [WALLETS, ...OPENING, ...(took === "lapse" ? [LAPSE] : took === "topup" ? [TOP_UP, REPAY] : [])];
+  const fork = !took && run.stage === "called";
+  const isNext = (action: Action) => FLOW[action].from.includes(run.stage);
+  const left = run.cureDeadline ? run.cureDeadline - now : null;
+  const bits = Object.values(run.steps)
+    .flat()
+    .filter((i) => i.state === "done" && BIT_STEPS.includes(i.key)).length;
+  const unavailable = pool.data && ("offline" in pool.data ? pool.data.error : pool.data.open ? null : "The demo is out of test BNB right now.");
 
   const button = (row: Row, solid = true) => (
-    <button
-      type="button"
-      className={`cx-btn ${solid ? "cx-btn-solid" : ""} h-11`}
-      disabled={!pressable(row.action)}
-      onClick={() => act.mutate(row.action)}
-    >
+    <button type="button" className={`cx-btn ${solid ? "cx-btn-solid" : ""} h-11`} disabled={Boolean(busy) || !isNext(row.action)} onClick={() => act(row.action)}>
       <PlayIcon size={14} weight="fill" />
-      {shown?.error && stepOf(row.action) ? "Try this step again" : row.button}
+      {run.error && run.steps[row.action] ? "Try this step again" : row.button}
       <span className="font-mono text-[11px] font-normal opacity-70">{row.takes}</span>
     </button>
   );
@@ -221,15 +201,34 @@ export function LiveRun() {
       <div className="leaf grid items-stretch overflow-hidden md:grid-cols-[1fr_minmax(0,24rem)]">
         <div className="p-6 md:p-10">
           <p className="font-mono text-[11px] tracking-[0.24em] text-dim uppercase">Live run · BSC testnet · no wallet</p>
-          <h1 className="font-display mt-3 text-[clamp(1.9rem,6.5vw,3.6rem)] leading-[1.02] font-extrabold text-peach uppercase">Walk a loan from offer to margin call</h1>
+          <h1 className="font-display mt-3 text-[clamp(1.9rem,6.5vw,3.6rem)] leading-[1.02] font-extrabold text-peach uppercase">Be the lender and the borrower</h1>
           <p className="mt-5 max-w-[52ch] text-sm text-paper/75">
-            Six buttons, about three minutes. Each one sends real transactions from two demo wallets, a lender and a borrower, that sign on this server. After the
-            margin call you choose how it ends.
+            Seven buttons, about four minutes. Your browser makes two wallets, encrypts every amount itself and signs every transaction. Our server does one
+            thing: it sends the two wallets test BNB for gas.
           </p>
           <p className="mt-3 max-w-[52ch] text-xs text-dim">
-            One run at a time. The amounts named in the steps are what the demo wallets send; on chain they are ciphertexts, and you can decrypt them here as the
-            public demo auditor.
+            The amounts named in the steps are what your wallets send. On chain they are ciphertexts: decrypt them here as the lender, as the borrower, or as
+            the public demo auditor.
           </p>
+          {parties && (
+            <dl className="mt-6 grid gap-2 font-mono text-[12px]">
+              {(["lender", "borrower"] as const).map((role) => (
+                <div key={role} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <dt className="flex w-24 items-center gap-1.5 text-dim">
+                    <KeyIcon size={13} />
+                    {role}
+                  </dt>
+                  <dd>
+                    <a href={`${EXPLORER}/address/${parties[role]}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-paper/85 hover:text-peach">
+                      {short(parties[role])}
+                      <ArrowUpRightIcon size={11} />
+                    </a>
+                    <span className="ml-3 text-dim">key held in this tab</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
           {a && (
             <p className={`font-display mt-6 text-xl font-bold uppercase ${statusTone(status)}`}>
               Agreement #{id} · {statusLabel(status)}
@@ -247,157 +246,137 @@ export function LiveRun() {
       </div>
       <StatusStrip status={status} />
 
-      {isLoading && <div className="skeleton h-40" />}
-      {(isError || offline) && (
-        <p className="leaf p-5 text-sm text-coral">
-          {offline?.error ?? "The live run did not answer just now."}{" "}
-          <Link href="/app" className="text-peach underline underline-offset-4">
-            Open a recorded run
-          </Link>
-        </p>
-      )}
-
-      {view && (
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div className="grid content-start gap-3">
-            {view.blocked && <p className="leaf border-peach/50 p-4 text-sm text-peach">{view.blocked}</p>}
-            {refusal && <p className="leaf border-coral/60 p-4 text-sm text-coral">{refusal}</p>}
-            <ol className="grid gap-3">
-              {rows.map((row, i) => {
-                const step = stepOf(row.action);
-                const running = shown?.busy === row.action;
-                const failed = Boolean(shown?.error) && Boolean(step?.items.some((x) => x.state === "failed"));
-                const finished = Boolean(step) && !running && !failed;
-                const next = fresh ? row.action === "start" : view.next.includes(row.action);
-                return (
-                  <li key={row.action} className={`leaf p-5 ${next || running ? "border-peach/60" : ""} ${!step && !next ? "opacity-60" : ""}`}>
-                    <div className="flex items-baseline justify-between gap-3">
-                      <h2 className="font-display flex items-baseline gap-3 text-base font-bold tracking-[0.06em] uppercase">
-                        <Numeral n={i + 1} className={finished ? "text-tide" : next || running ? "text-peach" : "text-dim"} />
-                        {row.title}
-                      </h2>
-                      {running && <Tag tone="text-peach">Running</Tag>}
-                      {finished && <Tag tone="text-tide">Done</Tag>}
-                      {failed && <Tag tone="text-coral">Stopped</Tag>}
-                    </div>
-                    <p className="mt-2 max-w-[60ch] text-sm text-paper/70">{row.about}</p>
-                    {step && <Items items={step.items} />}
-                    {failed && (
-                      <p className="mt-3 text-sm text-coral">
-                        {shown?.error} {next ? "Nothing is lost: the step picks up where it stopped." : "Stop this run below and start a new one."}
-                      </p>
-                    )}
-                    {next && !running && <div className="mt-4">{button(row)}</div>}
-                  </li>
-                );
-              })}
-              {fork && (
-                <li className="leaf border-peach/60 p-5">
-                  <h2 className="font-display flex items-baseline gap-3 text-base font-bold tracking-[0.06em] uppercase">
-                    <Numeral n={5} className="text-peach" />
-                    Your call
-                  </h2>
-                  <p className="mt-2 max-w-[60ch] text-sm text-paper/70">
-                    The margin call is public. What the borrower does next is up to you. Top up 0.004 cWBNB and prove the cure with a new check, or stay silent
-                    until the 60-second window is over and let the lender liquidate.
-                  </p>
-                  {left !== null && (
-                    <p className="mt-3 font-mono text-sm text-coral">{left > 0 ? `time to top up ends in ${left} s` : "the window is over; a top-up still counts until the lender checks again"}</p>
-                  )}
-                  <div className="mt-4 flex flex-wrap gap-3">
-                    {button(TOP_UP)}
-                    {button(LAPSE, false)}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid content-start gap-3">
+          {run.stage === null && unavailable && (
+            <p className="leaf border-peach/50 p-4 text-sm text-peach">
+              {unavailable}{" "}
+              <Link href="/app" className="underline underline-offset-4">
+                Open a recorded run
+              </Link>
+            </p>
+          )}
+          <ol className="grid gap-3">
+            {rows.map((row, i) => {
+              const items = run.steps[row.action];
+              const running = busy === row.action;
+              const failed = Boolean(run.error) && Boolean(items?.some((x) => x.state === "failed"));
+              const finished = Boolean(items) && !running && !failed;
+              const next = isNext(row.action);
+              return (
+                <li key={row.action} className={`leaf p-5 ${next || running ? "border-peach/60" : ""} ${!items && !next ? "opacity-60" : ""}`}>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <h2 className="font-display flex items-baseline gap-3 text-base font-bold tracking-[0.06em] uppercase">
+                      <Numeral n={i + 1} className={finished ? "text-tide" : next || running ? "text-peach" : "text-dim"} />
+                      {row.title}
+                    </h2>
+                    {running && <Tag tone="text-peach">Running</Tag>}
+                    {finished && <Tag tone="text-tide">Done</Tag>}
+                    {failed && <Tag tone="text-coral">Stopped</Tag>}
                   </div>
+                  <p className="mt-2 max-w-[60ch] text-sm text-paper/70">{row.about}</p>
+                  {items && <Items items={items} />}
+                  {failed && <p className="mt-3 text-sm text-coral">{run.error} Finished parts are kept: the step picks up where it stopped.</p>}
+                  {next && !running && <div className="mt-4">{button(row)}</div>}
                 </li>
-              )}
-              {!took && (
-                <li className="leaf p-5 opacity-60">
-                  <h2 className="font-display flex items-baseline gap-3 text-base font-bold tracking-[0.06em] uppercase">
-                    <Numeral n={fork ? 6 : 5} className="text-dim" />
-                    {fork ? "Then: repay and close, or liquidation" : "Then: top up and repay, or let it lapse"}
-                  </h2>
-                </li>
-              )}
-            </ol>
-
-            {shown && over && (
-              <section className="leaf border-tide/50 p-5">
-                <h2 className="font-display text-base font-bold tracking-[0.06em] uppercase">
-                  {shown.stage === "closed" && `Agreement #${id} is repaid and closed`}
-                  {shown.stage === "liquidated" && `Agreement #${id} is liquidated`}
-                  {shown.stage === "cancelled" && "This run was stopped and its agreement closed"}
-                  {shown.stage === "stuck" && "This run could not be closed on its own"}
+              );
+            })}
+            {fork && (
+              <li className="leaf border-peach/60 p-5">
+                <h2 className="font-display flex items-baseline gap-3 text-base font-bold tracking-[0.06em] uppercase">
+                  <Numeral n={6} className="text-peach" />
+                  Your call
                 </h2>
-                {(shown.stage === "closed" || shown.stage === "liquidated") && (
-                  <dl className="mt-4 grid grid-cols-3 gap-4 border-t border-crease pt-4">
-                    {[
-                      ["Transactions sent", String(sent)],
-                      ["Bits made public", String(bits)],
-                      ["Amounts made public", "0"],
-                    ].map(([k, v]) => (
-                      <div key={k}>
-                        <dt className="text-[11px] tracking-[0.14em] text-dim uppercase">{k}</dt>
-                        <dd className="font-display mt-1 text-3xl font-extrabold text-peach">{v}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-                <div className="mt-5 flex flex-wrap items-center gap-3">
-                  {id && (
-                    <Link href={`/app/a/${id}`} className="cx-btn h-11">
-                      Open agreement #{id}
-                    </Link>
-                  )}
-                  <button type="button" className="cx-btn cx-btn-solid h-11" disabled={!pressable("start")} onClick={() => act.mutate("start")}>
-                    <PlayIcon size={14} weight="fill" />
-                    {startLabel}
-                  </button>
-                </div>
-                {(shown.stage === "closed" || shown.stage === "liquidated") && (
-                  <p className="mt-4 text-xs text-dim">
-                    {shown.stage === "closed" ? "Next time, do nothing at the margin call to watch the liquidation." : "Next time, top up at the margin call to watch the cure and the repayment."}
-                  </p>
-                )}
-              </section>
-            )}
-
-            {view.next.includes("abandon") && (
-              <p className="text-xs text-dim">
-                A run left alone for four minutes closes itself so the next visitor can start.{" "}
-                <button type="button" className="underline underline-offset-4 hover:text-paper" disabled={act.isPending} onClick={() => act.mutate("abandon")}>
-                  Stop this run now
-                </button>
-              </p>
-            )}
-            {view.busy === "cleanup" && <p className="text-xs text-dim">The unfinished agreement is being closed. A new run can start in under a minute.</p>}
-          </div>
-
-          <div className="grid content-start gap-6">
-            {a ? (
-              <>
-                <SealedBook key={`${id}:${shown?.stage ?? ""}`} a={a} price={price.data?.usd} live />
-                <PublicTimeline id={String(id)} />
-              </>
-            ) : (
-              <section className="leaf p-5 md:p-6">
-                <h2 className="font-display text-sm font-bold tracking-[0.12em] uppercase">Encrypted terms and balances</h2>
-                <p className="mt-3 max-w-[56ch] text-sm text-paper/70">
-                  Once the loan is open, its terms and balances appear here as ciphertexts. One button decrypts them through Zama&apos;s KMS as the public demo
-                  auditor, and every transaction lands in the public record below it.
+                <p className="mt-2 max-w-[60ch] text-sm text-paper/70">
+                  The margin call is public. What the borrower does next is up to you. Top up 0.0004 cWBNB and prove the cure with a new check, or stay silent
+                  until the 60-second window is over and let the lender liquidate.
                 </p>
-                <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
-                  {["Principal", "Fee", "Debt now", "Collateral", "Call line", "Liquidation line"].map((label) => (
-                    <div key={label}>
-                      <dt className="text-[11px] tracking-[0.14em] text-dim uppercase">{label}</dt>
-                      <dd className="sealed mt-1 text-[15px]">0x•••••••</dd>
-                    </div>
-                  ))}
-                </dl>
-              </section>
+                {left !== null && (
+                  <p className="mt-3 font-mono text-sm text-coral">{left > 0 ? `time to top up ends in ${left} s` : "the window is over; a top-up still counts until the lender checks again"}</p>
+                )}
+                <div className="mt-4 flex flex-wrap gap-3">
+                  {button(TOP_UP)}
+                  {button(LAPSE, false)}
+                </div>
+              </li>
             )}
-          </div>
+            {!took && (
+              <li className="leaf p-5 opacity-60">
+                <h2 className="font-display flex items-baseline gap-3 text-base font-bold tracking-[0.06em] uppercase">
+                  <Numeral n={fork ? 7 : 6} className="text-dim" />
+                  {fork ? "Then: repay and close, or liquidation" : "Then: top up and repay, or let it lapse"}
+                </h2>
+              </li>
+            )}
+          </ol>
+
+          {over && (
+            <section className="leaf border-tide/50 p-5">
+              <h2 className="font-display text-base font-bold tracking-[0.06em] uppercase">
+                {run.stage === "closed" ? `Agreement #${id} is repaid and closed` : `Agreement #${id} is liquidated`}
+              </h2>
+              <dl className="mt-4 grid grid-cols-3 gap-4 border-t border-crease pt-4">
+                {[
+                  ["Transactions you signed", sent.data === undefined ? "…" : String(sent.data)],
+                  ["Bits made public", String(bits)],
+                  ["Loan amounts made public", "0"],
+                ].map(([k, v]) => (
+                  <div key={k}>
+                    <dt className="text-[11px] tracking-[0.14em] text-dim uppercase">{k}</dt>
+                    <dd className="font-display mt-1 text-3xl font-extrabold text-peach">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <Link href={`/app/a/${id}`} className="cx-btn h-11">
+                  Open agreement #{id}
+                </Link>
+                <button type="button" className="cx-btn cx-btn-solid h-11" onClick={reset}>
+                  <PlayIcon size={14} weight="fill" />
+                  Run it again with new wallets
+                </button>
+              </div>
+              <p className="mt-4 text-xs text-dim">
+                {run.stage === "closed" ? "Next time, do nothing at the margin call to watch the liquidation." : "Next time, top up at the margin call to watch the cure and the repayment."}
+              </p>
+            </section>
+          )}
+
+          {run.stage !== null && !over && !busy && (
+            <p className="text-xs text-dim">
+              The wallets and the run live in this tab until you close it.{" "}
+              <button type="button" className="underline underline-offset-4 hover:text-paper" onClick={reset}>
+                Start over with new wallets
+              </button>
+            </p>
+          )}
         </div>
-      )}
+
+        <div className="grid content-start gap-6">
+          {a ? (
+            <>
+              <SealedBook key={`${id}:${run.stage ?? ""}`} a={a} price={price.data?.usd} live readers={readers} />
+              <PublicTimeline id={String(id)} />
+            </>
+          ) : (
+            <section className="leaf p-5 md:p-6">
+              <h2 className="font-display text-sm font-bold tracking-[0.12em] uppercase">Encrypted terms and balances</h2>
+              <p className="mt-3 max-w-[56ch] text-sm text-paper/70">
+                Once the loan is open, its terms and balances appear here as ciphertexts. Decrypt them with the lender or borrower key in this tab, or as the
+                public demo auditor, and watch every transaction land in the public record below.
+              </p>
+              <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+                {["Principal", "Fee", "Debt now", "Collateral", "Call line", "Liquidation line"].map((label) => (
+                  <div key={label}>
+                    <dt className="text-[11px] tracking-[0.14em] text-dim uppercase">{label}</dt>
+                    <dd className="sealed mt-1 text-[15px]">0x•••••••</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

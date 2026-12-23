@@ -2,47 +2,57 @@ import { createServer } from "node:http";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { alert } from "./alert.mjs";
 import { log, provider } from "./lib.mjs";
-import { auditTokens, plans, ready } from "./live/chain.mjs";
-import { createLiveRun } from "./live/machine.mjs";
-import { warm } from "./live/sealer.mjs";
+import { createLimiter } from "./live/limiter.mjs";
+import { funded, grant, parseGrant, pool } from "./live/sponsor.mjs";
 
 const PORT = Number(process.env.LIVE_PORT ?? 3141);
 const STATE_FILE = process.env.LIVE_STATE ?? new URL("./.live-state.json", import.meta.url).pathname;
-const TICK_MS = 15_000;
+const GRANTS_FILE = STATE_FILE.replace(/\.json$/, ".grants.json");
+const GRANTS_PER_ADDRESS_PER_HOUR = 3;
+const GRANTS_PER_DAY = 30;
 const MAX_BODY_BYTES = 1024;
-const OWNER = /^[A-Za-z0-9-]{16,64}$/;
 const POLL_MS = 1000;
+const FUNDED_CACHE_MS = 30_000;
+const ATTEMPTS_PER_MINUTE = 12;
+const MINUTE_MS = 60_000;
 
 provider.pollingInterval = POLL_MS;
 
 function load() {
   try {
-    return JSON.parse(readFileSync(STATE_FILE, "utf8"));
+    return JSON.parse(readFileSync(GRANTS_FILE, "utf8"));
   } catch (e) {
-    if (e.code !== "ENOENT") log(`live state unreadable, starting empty: ${e.message}`);
+    if (e.code !== "ENOENT") log(`live grants file unreadable, starting empty: ${e.message}`);
     return null;
   }
 }
 
 function save(state) {
-  const draft = `${STATE_FILE}.tmp`;
+  const draft = `${GRANTS_FILE}.tmp`;
   writeFileSync(draft, JSON.stringify(state));
-  renameSync(draft, STATE_FILE);
+  renameSync(draft, GRANTS_FILE);
 }
 
-const STEP_FAILED = "A call to BSC testnet or to Zama's relayer failed during this step.";
+const limiter = createLimiter({ perAddressPerHour: GRANTS_PER_ADDRESS_PER_HOUR, perDay: GRANTS_PER_DAY, clock: () => Math.floor(Date.now() / 1000), load, save });
+let open = { value: true, at: 0 };
+let attempts = [];
+const inFlight = new Set();
 
-function explain(e) {
-  log(`live step failed: ${String(e?.shortMessage ?? e?.message ?? e).slice(0, 400)}`);
-  return STEP_FAILED;
+function tooManyAttempts() {
+  const now = Date.now();
+  attempts = attempts.filter((at) => at > now - MINUTE_MS);
+  if (attempts.length >= ATTEMPTS_PER_MINUTE) return true;
+  attempts.push(now);
+  return false;
 }
 
-const live = createLiveRun({ plans, ready, clock: () => Math.floor(Date.now() / 1000), load, save, report: alert, explain });
-let auditedAfter = -1;
-
-function reply(res, status, body) {
-  res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
-  res.end(JSON.stringify(body));
+async function isOpen() {
+  if (Date.now() - open.at > FUNDED_CACHE_MS) {
+    const value = await funded();
+    if (!value && open.value) alert("Calpix live run: the gas pool is nearly empty, grants are closed until it is topped up with live-setup.mjs").catch(() => {});
+    open = { value, at: Date.now() };
+  }
+  return open.value;
 }
 
 function readBody(req) {
@@ -63,44 +73,43 @@ function readBody(req) {
   });
 }
 
+function reply(res, status, body) {
+  res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
+  res.end(JSON.stringify(body));
+}
+
 async function handle(req, res) {
   const url = new URL(req.url, "http://localhost");
-  if (req.method === "GET" && url.pathname === "/state") {
-    const owner = url.searchParams.get("owner") ?? "";
-    return reply(res, 200, live.view(OWNER.test(owner) ? owner : ""));
+  if (url.pathname !== "/grant") return reply(res, 404, { error: "Not found." });
+  if (req.method === "GET") return reply(res, 200, { pool, count: limiter.count(), open: await isOpen() });
+  if (req.method !== "POST") return reply(res, 405, { error: "Method not allowed." });
+  const body = JSON.parse(await readBody(req));
+  const to = parseGrant(body.lender, body.borrower);
+  if (!to) return reply(res, 400, { error: "Bad request." });
+  if (tooManyAttempts()) return reply(res, 429, { error: "The demo is busy handing out test BNB. Try again in a minute." });
+  if (inFlight.has(to.lender) || inFlight.has(to.borrower)) return reply(res, 409, { error: "These demo wallets are being funded already." });
+  const taken = limiter.take(String(body.ip ?? "").slice(0, 64));
+  if (!taken.ok) return reply(res, taken.status, { error: taken.error });
+  inFlight.add(to.lender).add(to.borrower);
+  try {
+    const sent = await grant(to);
+    if (sent.hashes.length === 0) limiter.giveBack(taken.ticket);
+    if (sent.status !== 200) return reply(res, sent.status, { error: sent.error });
+    log(`live grant #${limiter.count()} sent`);
+    return reply(res, 200, { hashes: sent.hashes, returnTo: sent.returnTo, count: limiter.count() });
+  } catch (e) {
+    limiter.giveBack(taken.ticket);
+    log(`live grant failed before sending: ${e.message}`);
+    return reply(res, 502, { error: "The demo could not send the test BNB just now. Try again." });
+  } finally {
+    inFlight.delete(to.lender);
+    inFlight.delete(to.borrower);
   }
-  if (req.method === "POST" && url.pathname === "/act") {
-    const body = JSON.parse(await readBody(req));
-    if (typeof body.action !== "string" || typeof body.owner !== "string" || !OWNER.test(body.owner)) {
-      return reply(res, 400, { error: "Bad request." });
-    }
-    const result = await live.act(body.action, body.owner, String(body.ip ?? "").slice(0, 64));
-    if (!result.ok) return reply(res, result.status, { error: result.error });
-    log(`live ${body.action} accepted`);
-    result.done.catch((e) => log(`live ${body.action} crashed: ${e.message}`));
-    return reply(res, 202, live.view(body.owner));
-  }
-  return reply(res, 404, { error: "Not found." });
 }
 
 createServer((req, res) => {
   handle(req, res).catch((e) => {
     log(`live request failed: ${e.message}`);
-    if (!res.headersSent) reply(res, 400, { error: "Bad request." });
+    reply(res, 400, { error: "Bad request." });
   });
-}).listen(PORT, "127.0.0.1", () => log(`live runner on 127.0.0.1:${PORT}, state in ${STATE_FILE}`));
-
-async function housekeeping() {
-  await live.tick();
-  if (live.active()) return;
-  const finished = live.view("").count;
-  if (auditedAfter !== finished) {
-    auditedAfter = finished;
-    if (!(await auditTokens())) await alert("Calpix live run: a demo wallet is short of demo tokens, new runs are refused until it is refilled.");
-  }
-  await warm(() => live.active());
-}
-
-setInterval(() => {
-  housekeeping().catch((e) => log(`live janitor failed: ${e.message}`));
-}, TICK_MS);
+}).listen(PORT, "127.0.0.1", () => log(`live faucet listening on 127.0.0.1:${PORT}, ${limiter.count()} grants so far`));

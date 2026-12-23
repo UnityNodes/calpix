@@ -17,7 +17,9 @@ const ZERO_HANDLE = `0x${"0".repeat(64)}` as `0x${string}`;
 
 const ratioOf = (b: Pick<Book, "collateral" | "debt">, price: number) => (Number(b.collateral) * price) / Number(b.debt);
 
-export function SealedBook({ a, price, onRead, live = false }: { a: Agreement; price?: number; onRead?: (ratio: number | null, callBps: number) => void; live?: boolean }) {
+type Reader = { label: string; wallet: WalletClient };
+
+export function SealedBook({ a, price, onRead, live = false, readers = [] }: { a: Agreement; price?: number; onRead?: (ratio: number | null, callBps: number) => void; live?: boolean; readers?: Reader[] }) {
   const { data: wallet } = useWalletClient();
   const { address } = useAccount();
   const [book, setBook] = useState<Book | null>(null);
@@ -88,7 +90,13 @@ export function SealedBook({ a, price, onRead, live = false }: { a: Agreement; p
             {state === "busy" && asDemo ? "Decrypting through Zama's KMS" : book ? "Decrypt again" : "No wallet? Decrypt as the public demo auditor"}
           </button>
         )}
-        {address && (
+        {readers.map((r) => (
+          <button key={r.label} type="button" className="cx-btn h-9 px-3 text-[13px]" disabled={state === "busy"} onClick={() => open(r.wallet)}>
+            <LockSimpleOpenIcon size={15} weight="bold" />
+            Decrypt as the {r.label}
+          </button>
+        ))}
+        {address && readers.length === 0 && (
           <button type="button" className="cx-btn h-9 px-3 text-[13px]" disabled={state === "busy"} onClick={() => open()}>
             {book ? <LockSimpleOpenIcon size={15} weight="bold" /> : <LockSimpleIcon size={15} weight="bold" />}
             {state === "busy" ? "Sign in wallet" : book ? "Read again" : "Decrypt"}
@@ -117,7 +125,7 @@ export function SealedBook({ a, price, onRead, live = false }: { a: Agreement; p
         </p>
       )}
       {message && <p className="mt-4 text-sm text-coral">{message}</p>}
-      {!address && !demoReader && <p className="mt-4 text-sm text-dim">Connect the wallet of the lender, the borrower or the auditor to decrypt.</p>}
+      {!address && !demoReader && readers.length === 0 && <p className="mt-4 text-sm text-dim">Connect the wallet of the lender, the borrower or the auditor to decrypt.</p>}
       {demoReader && !(book && !asDemo) && (
         <div className="mt-5 border-t border-crease pt-4">
           {book && asDemo && (
@@ -128,7 +136,7 @@ export function SealedBook({ a, price, onRead, live = false }: { a: Agreement; p
           )}
           <p className="mt-3 max-w-[62ch] text-xs text-dim">
             {live
-              ? "The terms of this run name a demo auditor whose testnet key is public. This browser signs with that key and Zama's KMS decrypts the ciphertexts above. Decrypt again after each step to see debt and collateral change."
+              ? "The lender and borrower keys are in this tab, so each party reads its own loan. The terms also name a demo auditor whose testnet key is public: an outsider with that key reads the same numbers, and anyone without a key reads none. Decrypt again after each step to see debt and collateral change."
               : "After this loan ended, the lender proposed and the borrower accepted a demo auditor whose testnet key is public, so anyone can check that the numbers come from the chain. This browser signs with that key and Zama's KMS decrypts the ciphertexts above."}{" "}
             The demo auditor can read and pass on what it reads; it cannot check, publish or move funds.
           </p>

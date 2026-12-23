@@ -1,5 +1,5 @@
 [Unit]
-Description=Calpix live run: two demo wallets that walk a loan when a visitor presses the buttons
+Description=Calpix live run: sends test BNB for gas to the two wallets a visitor's browser makes
 After=network-online.target
 Wants=network-online.target
 
