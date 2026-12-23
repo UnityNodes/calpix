@@ -74,6 +74,14 @@ export default function Agreements() {
           </Link>
         </div>
 
+        <Link href="/app/live" className="leaf mt-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-peach/50 px-5 py-4 transition-colors hover:border-peach">
+          <span className="text-sm text-paper/85">
+            <span className="font-display mr-3 font-bold tracking-[0.08em] text-peach uppercase">Live run</span>
+            Walk a fresh loan from offer to margin call yourself. Real transactions, no wallet.
+          </span>
+          <span className="text-[11px] tracking-[0.14em] text-peach uppercase">About three minutes</span>
+        </Link>
+
         {isLoading && (
           <ul className="mt-8 grid gap-2">
             {[0, 1, 2].map((i) => (

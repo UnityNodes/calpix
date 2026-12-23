@@ -80,8 +80,11 @@ export function BitHero() {
             The chain learns the status of the loan, never an amount.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
-            <Link href={`/app/a/${RUN.agreement}`} className="cx-btn cx-btn-solid">
-              See a liquidated loan, no wallet <ArrowRightIcon size={16} weight="bold" />
+            <Link href="/app/live" className="cx-btn cx-btn-solid">
+              Run a loan live, no wallet <ArrowRightIcon size={16} weight="bold" />
+            </Link>
+            <Link href={`/app/a/${RUN.agreement}`} className="text-sm text-paper/70 underline underline-offset-4 hover:text-paper">
+              See a liquidated loan
             </Link>
             <Link href="/app" className="text-sm text-paper/70 underline underline-offset-4 hover:text-paper">
               Open the app

@@ -1,0 +1,28 @@
+[Unit]
+Description=Calpix live run: two demo wallets that walk a loan when a visitor presses the buttons
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=claude
+WorkingDirectory=/root/calpix/ops
+EnvironmentFile=/root/calpix/.env.live
+Environment=LIVE_STATE=/var/lib/calpix-live/state.json
+Environment=LIVE_PORT=3141
+StateDirectory=calpix-live
+ExecStart=/usr/bin/env node live.mjs
+Restart=always
+RestartSec=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

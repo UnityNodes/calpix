@@ -26,6 +26,10 @@ export function Record() {
           <Link href={`/app/a/${RUN.agreement}`} className="text-peach underline-offset-4 hover:underline">
             Open this agreement without a wallet
           </Link>
+          , or{" "}
+          <Link href="/app/live" className="text-peach underline-offset-4 hover:underline">
+            run a fresh one yourself
+          </Link>
           .
         </p>
       </div>

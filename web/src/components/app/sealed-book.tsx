@@ -17,7 +17,7 @@ const ZERO_HANDLE = `0x${"0".repeat(64)}` as `0x${string}`;
 
 const ratioOf = (b: Pick<Book, "collateral" | "debt">, price: number) => (Number(b.collateral) * price) / Number(b.debt);
 
-export function SealedBook({ a, price, onRead }: { a: Agreement; price?: number; onRead?: (ratio: number | null, callBps: number) => void }) {
+export function SealedBook({ a, price, onRead, live = false }: { a: Agreement; price?: number; onRead?: (ratio: number | null, callBps: number) => void; live?: boolean }) {
   const { data: wallet } = useWalletClient();
   const { address } = useAccount();
   const [book, setBook] = useState<Book | null>(null);
@@ -127,9 +127,10 @@ export function SealedBook({ a, price, onRead }: { a: Agreement; price?: number;
             </p>
           )}
           <p className="mt-3 max-w-[62ch] text-xs text-dim">
-            After this loan ended, the lender proposed and the borrower accepted a demo auditor whose testnet key is public, so
-            anyone can check that the numbers come from the chain. This browser signs with that key and Zama&apos;s KMS decrypts
-            the ciphertexts above. The demo auditor can read and pass on what it reads; it cannot check, publish or move funds.
+            {live
+              ? "The terms of this run name a demo auditor whose testnet key is public. This browser signs with that key and Zama's KMS decrypts the ciphertexts above. Decrypt again after each step to see debt and collateral change."
+              : "After this loan ended, the lender proposed and the borrower accepted a demo auditor whose testnet key is public, so anyone can check that the numbers come from the chain. This browser signs with that key and Zama's KMS decrypts the ciphertexts above."}{" "}
+            The demo auditor can read and pass on what it reads; it cannot check, publish or move funds.
           </p>
         </div>
       )}

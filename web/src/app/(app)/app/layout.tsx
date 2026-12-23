@@ -13,6 +13,9 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-4">
             <Brand href="/" />
             <nav className="order-3 flex w-full gap-5 text-sm sm:order-none sm:w-auto">
+              <Link href="/app/live" className="text-peach hover:text-paper">
+                Live run
+              </Link>
               <Link href="/app" className="text-dim hover:text-paper">
                 Agreements
               </Link>

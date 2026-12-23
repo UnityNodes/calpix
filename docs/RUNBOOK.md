@@ -28,6 +28,17 @@ The same preflight against testnet (`node preflight.mjs testnet`) passes, with o
 | Alert with `StalePrice` | The feed is older than the agreement allows | See "The price feed stops" below. |
 | Alert with `RequestExpired` | A published answer was not settled within an hour | The next round requests a fresh check. |
 
+## The live run
+
+[`ops/live.mjs`](../ops/live.mjs) lets a visitor of `/app/live` walk a loan without a wallet. It holds two testnet wallets of its own (a lender and a borrower, in `.env.live`, separate from the keeper's lender so their nonces never collide), listens on localhost only, and the app's `/api/live` route passes the button presses on. One run at a time; three starts per hour per address and forty per day; a run left alone for four minutes, or older than fifteen, is repaid and closed by the runner. Ciphertexts for the next run are prepared in a worker thread while nobody is running.
+
+| Symptom | What it means | What to do |
+|---|---|---|
+| Page says the live run is offline | The runner is down or not answering | `systemctl status calpix-live`, `journalctl -u calpix-live`. The recorded runs keep working. |
+| Page says the demo wallets are out of test BNB | The lender holds under 0.004 BNB or the borrower under 0.003 | Send test BNB to the two addresses that `node live-setup.mjs` prints, or run it again with the main `.env` loaded: it tops both up from the deployer. |
+| Alert "live run could not be closed" | The cleanup of an abandoned run failed | The demo stays usable. Read the agreement's status in the app; the borrower wallet can repay and close it by hand, and its collateral stays in the escrow until then. |
+| A step shows "Stopped" | An RPC or relayer call failed in the middle | The visitor presses the same button; finished transactions are not sent twice. |
+
 ## The price feed stops
 
 Every call that compares collateral with debt reads the feed and reverts with `StalePrice` once the answer is older than the agreement's `maxPriceAge` (at most one day): checks, draws, withdrawals and liquidation. The one exception is a call check after the due date, which is short without reading a price. Repaying, topping up and closing a repaid loan do not need a price and keep working.

@@ -8,7 +8,7 @@ export const GAS = { gasPrice: parseUnits("0.2", "gwei") };
 
 export const provider = new JsonRpcProvider(RPC, 97);
 const walletFor = (name) => (process.env[name] ? new Wallet(process.env[name], provider) : null);
-export const lender = new Wallet(process.env.DEPLOYER_PRIVATE_KEY, provider);
+export const lender = new Wallet(process.env.LENDER_PRIVATE_KEY ?? process.env.DEPLOYER_PRIVATE_KEY, provider);
 export const borrower = walletFor("BORROWER_PRIVATE_KEY");
 export const auditor = walletFor("AUDITOR_PRIVATE_KEY");
 

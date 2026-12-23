@@ -18,3 +18,4 @@ web/.next/
 web/node_modules/
 web/tsconfig.tsbuildinfo
 JUDGING.md
+ops/.live-state.json
