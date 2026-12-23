@@ -16,7 +16,7 @@ const escrow = { address: ADDR.escrow, abi: escrowAbi } as const;
 
 type Role = "Lender" | "Borrower" | "Auditor" | null;
 
-export function roleIn(
+function roleIn(
   a: Agreement,
   me: string | undefined,
   now: number,

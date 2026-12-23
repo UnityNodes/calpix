@@ -20,7 +20,7 @@ const CATCH_UP_PAUSE_MS = 2_500;
 const RETRY_SCAN_AFTER_MS = 30_000;
 const CONFIRMATIONS = 5n;
 
-export type TimelineEntry = {
+type TimelineEntry = {
   block: number;
   time: number;
   tx: `0x${string}`;

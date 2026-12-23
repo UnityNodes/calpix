@@ -13,7 +13,6 @@ import {
   deployments,
   encrypt,
   escrow,
-  escrowAddr,
   lender,
   log,
   send,

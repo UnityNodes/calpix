@@ -12,8 +12,8 @@ export const lender = new Wallet(process.env.DEPLOYER_PRIVATE_KEY, provider);
 export const borrower = walletFor("BORROWER_PRIVATE_KEY");
 export const auditor = walletFor("AUDITOR_PRIVATE_KEY");
 
-export const TX_WAIT_MS = 180_000;
-export const RELAYER_WAIT_MS = 120_000;
+const TX_WAIT_MS = 180_000;
+const RELAYER_WAIT_MS = 120_000;
 
 export function within(promise, ms, label) {
   let timer;
@@ -23,18 +23,17 @@ export function within(promise, ms, label) {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-export const STATUS = ["None", "Open", "Active", "MarginCall", "Liquidatable", "Liquidated", "Closed"];
+const STATUS = ["None", "Open", "Active", "MarginCall", "Liquidatable", "Liquidated", "Closed"];
 export const CHECK = { Call: 1, Liquidation: 2, Close: 3 };
 export const NO_CAP = 2n ** 64n - 1n;
 
-export const escrowAbi = [
+const escrowAbi = [
   "function open((address borrower,address auditor,uint64 auditorUntil,address collateralToken,address debtToken,address priceFeed,uint32 cureWindow,uint32 term,uint32 maxPriceAge,uint16 penaltyBps),bytes32,bytes32,bytes32,bytes32,bytes32,bytes32,bytes) returns (uint256)",
   "function accept(uint256,bytes32)",
   "function termsHashOf(uint256) view returns (bytes32)",
   "function settleClose(uint256,bool,bytes)",
   "function closingOf(uint256) view returns (uint64,bytes32)",
   "function feeOf(uint256) view returns (bytes32)",
-  "function dueAtOf(uint256) view returns (uint64)",
   "function postCollateral(uint256,bytes32,bytes)",
   "function draw(uint256)",
   "function repay(uint256,bytes32,bytes)",
@@ -58,7 +57,7 @@ export const escrowAbi = [
   "function principalOf(uint256) view returns (bytes32)",
   "function owedOf(address,address) view returns (bytes32)",
 ];
-export const ctokenAbi = [
+const ctokenAbi = [
   "function setOperator(address,uint48)",
   "function wrap(address,uint256) returns (bytes32)",
   "function confidentialBalanceOf(address) view returns (bytes32)",
@@ -133,7 +132,7 @@ export async function settlePending(caller, id) {
   return result;
 }
 
-export async function settleClose(caller, id) {
+async function settleClose(caller, id) {
   const [, handle] = await escrow(caller).closingOf(id);
   const t0 = Date.now();
   const res = await within(fhe.publicDecrypt([handle]), RELAYER_WAIT_MS, "Zama relayer (public decryption)");
@@ -148,7 +147,7 @@ export async function acceptTerms(id) {
   await send("accept (bound to terms hash)", escrow(borrower).accept(id, termsHash, GAS));
 }
 
-export async function readSealedBit(user, id) {
+async function readSealedBit(user, id) {
   const handle = await escrow(user).pendingResult(id);
   const t0 = Date.now();
   const [v] = await userDecrypt(user, [{ handle, contractAddress: escrowAddr }]);

@@ -17,10 +17,10 @@ export const wagmiConfig = createConfig({
   ssr: true,
 });
 
-export const STATUS = ["None", "Open", "Active", "MarginCall", "Liquidatable", "Liquidated", "Closed"] as const;
+const STATUS = ["None", "Open", "Active", "MarginCall", "Liquidatable", "Liquidated", "Closed"] as const;
 export type Status = (typeof STATUS)[number];
 export const CHECK = { Call: 1, Liquidation: 2, Close: 3 } as const;
-export const CHECK_NAME = ["None", "Call", "Liquidation", "Close", "Seize"] as const;
+const CHECK_NAME = ["None", "Call", "Liquidation", "Close", "Seize"] as const;
 
 export type Agreement = {
   id: bigint;
@@ -45,7 +45,7 @@ export type Agreement = {
 
 const escrow = { address: ADDR.escrow, abi: escrowAbi } as const;
 
-export async function agreementCount() {
+async function agreementCount() {
   return publicClient.readContract({ ...escrow, functionName: "agreementCount" });
 }
 
