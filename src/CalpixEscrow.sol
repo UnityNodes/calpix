@@ -318,7 +318,7 @@ contract CalpixEscrow is ZamaMultiChainConfig {
             result = _shortAtCall(a);
         } else if (kind == Check.Liquidation) {
             _requireStatus(a, _bit(Status.Active) | _bit(Status.MarginCall));
-            result = FHE.not(_covers(a, a.book.collateral, a.book.debt, a.book.liqBps, _price(a)));
+            result = _shortAtLiquidation(a);
         } else {
             revert InvalidTerms();
         }
@@ -344,7 +344,7 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         _requireNoLiveSeize(a);
 
         uint256 price = _price(a);
-        ebool stillShort = _shortAtCall(a);
+        ebool stillShort = _cureWindowOver(a) ? _shortAtCall(a) : _shortAtLiquidation(a);
 
         euint128 owed = FHE.mul(
             FHE.asEuint128(a.book.debt), uint128(DEBT_PRICE_SCALE * (BPS + a.terms.penaltyBps) * a.terms.debtScale)
@@ -531,8 +531,12 @@ contract CalpixEscrow is ZamaMultiChainConfig {
 
     function _settleSeize(Agreement storage a, Pending memory p, bool short) private {
         if (!short) {
-            a.status = Status.Active;
-            a.cureDeadline = 0;
+            if (a.cureDeadline != 0 && block.timestamp < a.cureDeadline) {
+                a.status = Status.MarginCall;
+            } else {
+                a.status = Status.Active;
+                a.cureDeadline = 0;
+            }
             return;
         }
         delete a.closing;
@@ -582,6 +586,14 @@ contract CalpixEscrow is ZamaMultiChainConfig {
             FHE.not(_covers(a, a.book.collateral, a.book.debt, a.book.callBps, _price(a))),
             FHE.gt(_owedBy(a), FHE.asEuint128(a.book.totalCap))
         );
+    }
+
+    function _shortAtLiquidation(Agreement storage a) private returns (ebool) {
+        return FHE.not(_covers(a, a.book.collateral, a.book.debt, a.book.liqBps, _price(a)));
+    }
+
+    function _cureWindowOver(Agreement storage a) private view returns (bool) {
+        return a.cureDeadline != 0 && block.timestamp >= a.cureDeadline;
     }
 
     function _owedBy(Agreement storage a) private returns (euint128 total) {
@@ -733,6 +745,7 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         bool live = p.publishedAt == 0
             ? block.timestamp <= p.requestedAt + SEAL_TTL
             : block.timestamp <= p.publishedAt + REQUEST_TTL;
-        if (live && block.timestamp <= p.requestedAt + CHECK_HOLD) revert CheckPending();
+        uint64 heldFrom = p.publishedAt > p.requestedAt ? p.publishedAt : p.requestedAt;
+        if (live && block.timestamp <= heldFrom + CHECK_HOLD) revert CheckPending();
     }
 }

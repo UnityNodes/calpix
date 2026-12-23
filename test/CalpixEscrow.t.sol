@@ -336,9 +336,12 @@ contract CalpixEscrowTest is TestFhevm {
 
     function test_liquidate_seizesDebtPlusPenaltyAndRefundsRest() public {
         uint256 id = _active(30 * BNB);
-        feed.set(470e8);
-        _check(id, CalpixEscrow.Check.Liquidation);
         feed.set(500e8);
+        _check(id, CalpixEscrow.Check.Call);
+        vm.warp(block.timestamp + escrow.termsOf(id).cureWindow + 1);
+        feed.set(500e8);
+        _check(id, CalpixEscrow.Check.Call);
+        assertEq(uint8(escrow.statusOf(id)), uint8(CalpixEscrow.Status.Liquidatable));
         vm.prank(lender.addr);
         escrow.liquidate(id);
         _settle(id);
