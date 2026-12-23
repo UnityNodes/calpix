@@ -100,7 +100,7 @@ function selfTest() {
 }
 
 selfTest();
-const logs = readdirSync(`${root}deployments`).filter((f) => /-v5\.log$/.test(f));
+const logs = readdirSync(`${root}deployments`).filter((f) => /-v6\.log$/.test(f));
 const hashes = [...new Set(logs.flatMap((f) => readFileSync(`${root}deployments/${f}`, "utf8").match(/0x[0-9a-f]{64}/g) ?? []))];
 let scanned = 0;
 const leaks = [];

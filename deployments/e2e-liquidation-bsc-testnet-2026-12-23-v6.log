@@ -1,0 +1,53 @@
+16:46:38 cWBNB before: lender 46560, borrower 83440
+16:46:43 demo price → $600          0xd9c12b6a7eb65dc41dc386862e949cde94a70b88a99074daf57d8b8b06982ef6 gas 37862
+16:47:02 open (demo feed, 120 s cure) 0x044802f768f2dbe294bace6b726ca3591183bf02a941c9527fc5045a7c132257 gas 1518951
+16:47:03 agreement #2: $10 loan against 0.03 cWBNB at $600 (178% of principal plus fee)
+16:47:08 accept (bound to terms hash) 0x2ae1a658e2ad628aa245eda5f3b810c5ccf8821bf70b686f4275ea4757a50cb6 gas 325986
+16:47:27 postCollateral             0x04b507a76a6dd9ba022ca333037197a98105399c429a147f6e1174f3143706ba gas 736325
+16:47:32 draw                       0x85a145b52c05cb54371871b1e5c3fcbed68ebea648e711fa48a088fa4b91040a gas 966896
+16:47:32 status Active
+16:47:32 ratio 178% at $600: a routine check stays between the parties
+16:47:38 requestCheck(Call)         0xdc5f69e6f1fe7b61f874706ccf7eadd66b2d148f50debbd9916f5d5ba044aa19 gas 467019
+16:47:46 sealed bit = false, read by 0x750a2A only (8641 ms)
+16:47:47 nothing to act on, the bit stays sealed and status stays Active
+16:47:47 status Active
+16:47:52 demo price → $500          0xbd41b3f3b48dca1202e9ede1c157328cdea4ec318b0e49e3f3239c76503f6f53 gas 37862
+16:47:52 ratio now below the call line; the borrower tries to dodge the call with a zero top-up
+16:47:58 requestCheck(Call), sealed 0xe577398d1073c4e6d9848cfce291abd5fef0dde73aaaf5be83d41be1e20ead0d gas 415540
+16:48:16 borrower posts 0 cWBNB     0xac836d651d09d6b23ecf3b6bb0a288fd355c6a334687865b532006f4199cf5e2 gas 736349
+16:48:22 publish                    0x097059d156ef16271feba2f3e37e29e3a24be5c3f0506d39f4737756341ae8c0 gas 110155
+16:48:27 borrower posts 0 again     0xfe8cf6ceb25052a119757f17353b01d1b3f66a9c97982f8b85a19ee29df8f232 gas 736349
+16:48:30 public bit = true (2490 ms via relayer)
+16:48:35 settle                     0x7803ebc6ccf37bc48d9f0a00e59fcad976dc9199d882b782973d6e52772ee4a9 gas 382673
+16:48:35 status MarginCall
+16:48:35 cure deadline 2026-12-23T16:50:31.000Z
+16:48:54 top-up 0.002 cWBNB         0xc0fb13220b19c20c918bc69cb12f506e30ab6f2e8d8a89a0f1a931fa7fc36606 gas 736349
+16:48:54 ratio now 158% ≥ 153%
+16:48:59 requestCheck(Call)         0x076c54211d33ea2929af7bbdc27dcb5d4425330bd86db37345ac6cdb5ced82a3 gas 467168
+16:49:06 sealed bit = false, read by 0x56D9e1 only (6539 ms)
+16:49:12 publish                    0xb5e174305bd1c90187d93292c79dee92cbbe1d0f35e4b0dd4192ed61e5f2c87d gas 112304
+16:49:14 public bit = false (2323 ms via relayer)
+16:49:20 settle                     0x65d6ffdd5c41fa5331bc791eba965207214ae772af34e73a93cf9130ee7b58db gas 380223
+16:49:20 status Active
+16:49:25 demo price → $470          0x64a1c60aae7f1c4a8a63eb5b952f09ffe3e0f7227558d81229746801abb72fc9 gas 37862
+16:49:25 ratio now 148.9%: below call line 153%, above liquidation line 143%
+16:49:30 requestCheck(Call)         0x2f560189fa616097810a07ef8d961db7d16cd44e1a3a7a5d7b5d5c117beec9a3 gas 449669
+16:49:37 sealed bit = true, read by 0x750a2A only (6634 ms)
+16:49:43 publish                    0x1788c1cc19d5e93f16f4d78c2b5b9f434455bfb9b5f1a00c336c0d5e3d5f0f90 gas 110155
+16:49:45 public bit = true (2316 ms via relayer)
+16:49:51 settle                     0x0a1a401d10fa2e9323366ee75136535dc42c770f46e56c09451422e32d4525fe gas 382709
+16:49:51 status MarginCall
+16:49:51 borrower does not top up; waiting 125 s for the cure window to close
+16:52:02 demo price → $470          0x3c47536c748626d801551582ba309cf83e9bdcdf4032b316b9a6db61b6d5ab2a gas 35062
+16:52:07 requestCheck(Call)         0x38a6391cbd42d2edf36a563095756cded4d91e41df8c26736447b0f8b8336c0c gas 449669
+16:52:14 sealed bit = true, read by 0x750a2A only (6765 ms)
+16:52:20 publish                    0xcb7144fd042886d71783533b445f68625545e2fe7df87034f0e9144bc5770010 gas 110155
+16:52:22 public bit = true (2465 ms via relayer)
+16:52:28 settle                     0xcd70420e3eb9556b1e5a2d73afd5a99768bafd70f1d05e85e5eeaa6539c51888 gas 380397
+16:52:28 status Liquidatable
+16:52:33 liquidate                  0x032361f5c34db44eb77e4ecbbe80e6ed81b648df223fbffdc5959b1210959d25 gas 706727
+16:52:42 public bit = true (8456 ms via relayer)
+16:52:47 settle                     0xf72a6473dc379dd335f07843cc9604894601b117b2f1938753efd27ca8cb81da gas 1336891
+16:52:47 status Liquidated
+16:53:01 lender got 22563 (expected 22563); borrower net -22563 (expected -22563)
+16:53:01 LIQUIDATION E2E OK

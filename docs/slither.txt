@@ -4,127 +4,151 @@ Multiple frameworks detected: Foundry, solc, Solc-json. Using Foundry (highest p
 'forge build --build-info --deny never src/CalpixEscrow.sol' running (wd: /root/calpix)
 INFO:Detectors:
 Detector: uninitialized-local
-CalpixEscrow.requestCheck(uint256,CalpixEscrow.Check).result (src/CalpixEscrow.sol#294) is a local variable never initialized
+CalpixEscrow.requestCheck(uint256,CalpixEscrow.Check).result (src/CalpixEscrow.sol#315) is a local variable never initialized
 Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#uninitialized-local-variables
 INFO:Detectors:
 Detector: unused-return
-CalpixEscrow.postCollateral(uint256,externalEuint64,bytes) (src/CalpixEscrow.sol#225-236) ignores return value by FHE.allowTransient(requested,address(token)) (src/CalpixEscrow.sol#232)
-CalpixEscrow.draw(uint256) (src/CalpixEscrow.sol#238-256) ignores return value by FHE.allowTransient(amount,address(token)) (src/CalpixEscrow.sol#248)
-CalpixEscrow.repay(uint256,externalEuint64,bytes) (src/CalpixEscrow.sol#274-286) ignores return value by FHE.allowTransient(capped,address(token)) (src/CalpixEscrow.sol#281)
-CalpixEscrow.publish(uint256) (src/CalpixEscrow.sol#307-317) ignores return value by FHE.makePubliclyDecryptable(p.result) (src/CalpixEscrow.sol#314)
-CalpixEscrow.liquidate(uint256) (src/CalpixEscrow.sol#319-340) ignores return value by FHE.allowThis(seize) (src/CalpixEscrow.sol#335)
-CalpixEscrow.liquidate(uint256) (src/CalpixEscrow.sol#319-340) ignores return value by FHE.allowThis(refund) (src/CalpixEscrow.sol#336)
-CalpixEscrow._applyProposedAuditor(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#512-530) ignores return value by FHE.allow(b.principal,au.account) (src/CalpixEscrow.sol#522)
-CalpixEscrow._applyProposedAuditor(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#512-530) ignores return value by FHE.allow(b.fee,au.account) (src/CalpixEscrow.sol#523)
-CalpixEscrow._applyProposedAuditor(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#512-530) ignores return value by FHE.allow(b.collateral,au.account) (src/CalpixEscrow.sol#524)
-CalpixEscrow._applyProposedAuditor(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#512-530) ignores return value by FHE.allow(b.debt,au.account) (src/CalpixEscrow.sol#525)
-CalpixEscrow._applyProposedAuditor(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#512-530) ignores return value by FHE.allow(b.initBps,au.account) (src/CalpixEscrow.sol#526)
-CalpixEscrow._applyProposedAuditor(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#512-530) ignores return value by FHE.allow(b.callBps,au.account) (src/CalpixEscrow.sol#527)
-CalpixEscrow._applyProposedAuditor(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#512-530) ignores return value by FHE.allow(b.liqBps,au.account) (src/CalpixEscrow.sol#528)
-CalpixEscrow._requestClose(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#547-555) ignores return value by FHE.allowThis(repaid) (src/CalpixEscrow.sol#551)
-CalpixEscrow._requestClose(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#547-555) ignores return value by FHE.makePubliclyDecryptable(repaid) (src/CalpixEscrow.sol#552)
-CalpixEscrow._price(CalpixEscrow.Agreement) (src/CalpixEscrow.sol#574-584) ignores return value by (None,answer,None,updatedAt,None) = feed.latestRoundData() (src/CalpixEscrow.sol#576)
-CalpixEscrow._push(IERC7984,address,euint64) (src/CalpixEscrow.sol#586-589) ignores return value by FHE.allowTransient(amount,address(token)) (src/CalpixEscrow.sol#587)
-CalpixEscrow._push(IERC7984,address,euint64) (src/CalpixEscrow.sol#586-589) ignores return value by token.confidentialTransfer(to,amount) (src/CalpixEscrow.sol#588)
-CalpixEscrow._setPending(uint256,CalpixEscrow.Agreement,CalpixEscrow.Check,ebool,bool) (src/CalpixEscrow.sol#591-609) ignores return value by FHE.allowThis(result) (src/CalpixEscrow.sol#592)
-CalpixEscrow._setPending(uint256,CalpixEscrow.Agreement,CalpixEscrow.Check,ebool,bool) (src/CalpixEscrow.sol#591-609) ignores return value by FHE.allow(result,a.terms.lender) (src/CalpixEscrow.sol#593)
-CalpixEscrow._setPending(uint256,CalpixEscrow.Agreement,CalpixEscrow.Check,ebool,bool) (src/CalpixEscrow.sol#591-609) ignores return value by FHE.allow(result,a.terms.borrower) (src/CalpixEscrow.sol#594)
-CalpixEscrow._setPending(uint256,CalpixEscrow.Agreement,CalpixEscrow.Check,ebool,bool) (src/CalpixEscrow.sol#591-609) ignores return value by FHE.allow(result,au.account) (src/CalpixEscrow.sol#596)
-CalpixEscrow._setPending(uint256,CalpixEscrow.Agreement,CalpixEscrow.Check,ebool,bool) (src/CalpixEscrow.sol#591-609) ignores return value by FHE.makePubliclyDecryptable(result) (src/CalpixEscrow.sol#602)
-CalpixEscrow._share(CalpixEscrow.Agreement,euint64) (src/CalpixEscrow.sol#623-630) ignores return value by FHE.allowThis(value) (src/CalpixEscrow.sol#624)
-CalpixEscrow._share(CalpixEscrow.Agreement,euint64) (src/CalpixEscrow.sol#623-630) ignores return value by FHE.allow(value,a.terms.lender) (src/CalpixEscrow.sol#625)
-CalpixEscrow._share(CalpixEscrow.Agreement,euint64) (src/CalpixEscrow.sol#623-630) ignores return value by FHE.allow(value,a.terms.borrower) (src/CalpixEscrow.sol#626)
-CalpixEscrow._share(CalpixEscrow.Agreement,euint64) (src/CalpixEscrow.sol#623-630) ignores return value by FHE.allow(value,au.account) (src/CalpixEscrow.sol#628)
+CalpixEscrow.postCollateral(uint256,externalEuint64,bytes) (src/CalpixEscrow.sol#238-249) ignores return value by FHE.allowTransient(requested,address(token)) (src/CalpixEscrow.sol#245)
+CalpixEscrow.draw(uint256) (src/CalpixEscrow.sol#251-275) ignores return value by FHE.allowTransient(amount,address(token)) (src/CalpixEscrow.sol#265)
+CalpixEscrow.repay(uint256,externalEuint64,bytes) (src/CalpixEscrow.sol#293-306) ignores return value by FHE.allowTransient(capped,address(token)) (src/CalpixEscrow.sol#300)
+CalpixEscrow.publish(uint256) (src/CalpixEscrow.sol#328-338) ignores return value by FHE.makePubliclyDecryptable(p.result) (src/CalpixEscrow.sol#335)
+CalpixEscrow.liquidate(uint256) (src/CalpixEscrow.sol#340-361) ignores return value by FHE.allowThis(seize) (src/CalpixEscrow.sol#356)
+CalpixEscrow.liquidate(uint256) (src/CalpixEscrow.sol#340-361) ignores return value by FHE.allowThis(refund) (src/CalpixEscrow.sol#357)
+CalpixEscrow._applyProposedAuditor(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#552-571) ignores return value by FHE.allow(b.principal,au.account) (src/CalpixEscrow.sol#562)
+CalpixEscrow._applyProposedAuditor(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#552-571) ignores return value by FHE.allow(b.fee,au.account) (src/CalpixEscrow.sol#563)
+CalpixEscrow._applyProposedAuditor(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#552-571) ignores return value by FHE.allow(b.collateral,au.account) (src/CalpixEscrow.sol#564)
+CalpixEscrow._applyProposedAuditor(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#552-571) ignores return value by FHE.allow(b.debt,au.account) (src/CalpixEscrow.sol#565)
+CalpixEscrow._applyProposedAuditor(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#552-571) ignores return value by FHE.allow(b.initBps,au.account) (src/CalpixEscrow.sol#566)
+CalpixEscrow._applyProposedAuditor(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#552-571) ignores return value by FHE.allow(b.callBps,au.account) (src/CalpixEscrow.sol#567)
+CalpixEscrow._applyProposedAuditor(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#552-571) ignores return value by FHE.allow(b.liqBps,au.account) (src/CalpixEscrow.sol#568)
+CalpixEscrow._applyProposedAuditor(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#552-571) ignores return value by FHE.allow(b.totalCap,au.account) (src/CalpixEscrow.sol#569)
+CalpixEscrow._setOwed(CalpixEscrow.Agreement,euint128) (src/CalpixEscrow.sol#604-608) ignores return value by FHE.allowThis(total) (src/CalpixEscrow.sol#605)
+CalpixEscrow._setOwed(CalpixEscrow.Agreement,euint128) (src/CalpixEscrow.sol#604-608) ignores return value by FHE.allow(total,a.terms.borrower) (src/CalpixEscrow.sol#606)
+CalpixEscrow._requestClose(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#610-618) ignores return value by FHE.allowThis(repaid) (src/CalpixEscrow.sol#614)
+CalpixEscrow._requestClose(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#610-618) ignores return value by FHE.makePubliclyDecryptable(repaid) (src/CalpixEscrow.sol#615)
+CalpixEscrow._price(CalpixEscrow.Agreement) (src/CalpixEscrow.sol#645-655) ignores return value by (None,answer,None,updatedAt,None) = feed.latestRoundData() (src/CalpixEscrow.sol#647)
+CalpixEscrow._push(IERC7984,address,euint64) (src/CalpixEscrow.sol#657-660) ignores return value by FHE.allowTransient(amount,address(token)) (src/CalpixEscrow.sol#658)
+CalpixEscrow._push(IERC7984,address,euint64) (src/CalpixEscrow.sol#657-660) ignores return value by token.confidentialTransfer(to,amount) (src/CalpixEscrow.sol#659)
+CalpixEscrow._setPending(uint256,CalpixEscrow.Agreement,CalpixEscrow.Check,ebool,bool) (src/CalpixEscrow.sol#662-680) ignores return value by FHE.allowThis(result) (src/CalpixEscrow.sol#663)
+CalpixEscrow._setPending(uint256,CalpixEscrow.Agreement,CalpixEscrow.Check,ebool,bool) (src/CalpixEscrow.sol#662-680) ignores return value by FHE.allow(result,a.terms.lender) (src/CalpixEscrow.sol#664)
+CalpixEscrow._setPending(uint256,CalpixEscrow.Agreement,CalpixEscrow.Check,ebool,bool) (src/CalpixEscrow.sol#662-680) ignores return value by FHE.allow(result,a.terms.borrower) (src/CalpixEscrow.sol#665)
+CalpixEscrow._setPending(uint256,CalpixEscrow.Agreement,CalpixEscrow.Check,ebool,bool) (src/CalpixEscrow.sol#662-680) ignores return value by FHE.allow(result,au.account) (src/CalpixEscrow.sol#667)
+CalpixEscrow._setPending(uint256,CalpixEscrow.Agreement,CalpixEscrow.Check,ebool,bool) (src/CalpixEscrow.sol#662-680) ignores return value by FHE.makePubliclyDecryptable(result) (src/CalpixEscrow.sol#673)
+CalpixEscrow._share(CalpixEscrow.Agreement,euint64) (src/CalpixEscrow.sol#694-701) ignores return value by FHE.allowThis(value) (src/CalpixEscrow.sol#695)
+CalpixEscrow._share(CalpixEscrow.Agreement,euint64) (src/CalpixEscrow.sol#694-701) ignores return value by FHE.allow(value,a.terms.lender) (src/CalpixEscrow.sol#696)
+CalpixEscrow._share(CalpixEscrow.Agreement,euint64) (src/CalpixEscrow.sol#694-701) ignores return value by FHE.allow(value,a.terms.borrower) (src/CalpixEscrow.sol#697)
+CalpixEscrow._share(CalpixEscrow.Agreement,euint64) (src/CalpixEscrow.sol#694-701) ignores return value by FHE.allow(value,au.account) (src/CalpixEscrow.sol#699)
 Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#unused-return
 INFO:Detectors:
+Detector: reentrancy-benign
+Reentrancy in CalpixEscrow._setOwed(CalpixEscrow.Agreement,euint128) (src/CalpixEscrow.sol#604-608):
+	External calls:
+	- FHE.allowThis(total) (src/CalpixEscrow.sol#605)
+	- FHE.allow(total,a.terms.borrower) (src/CalpixEscrow.sol#606)
+	State variables written after the call(s):
+	- _owed[a.terms.borrower][address(a.terms.debtToken)] = total (src/CalpixEscrow.sol#607)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-3
+INFO:Detectors:
 Detector: reentrancy-events
-Reentrancy in CalpixEscrow._applyProposedAuditor(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#512-530):
+Reentrancy in CalpixEscrow._applyProposedAuditor(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#552-571):
 	External calls:
-	- FHE.allow(b.principal,au.account) (src/CalpixEscrow.sol#522)
-	- FHE.allow(b.fee,au.account) (src/CalpixEscrow.sol#523)
-	- FHE.allow(b.collateral,au.account) (src/CalpixEscrow.sol#524)
-	- FHE.allow(b.debt,au.account) (src/CalpixEscrow.sol#525)
-	- FHE.allow(b.initBps,au.account) (src/CalpixEscrow.sol#526)
-	- FHE.allow(b.callBps,au.account) (src/CalpixEscrow.sol#527)
-	- FHE.allow(b.liqBps,au.account) (src/CalpixEscrow.sol#528)
+	- FHE.allow(b.principal,au.account) (src/CalpixEscrow.sol#562)
+	- FHE.allow(b.fee,au.account) (src/CalpixEscrow.sol#563)
+	- FHE.allow(b.collateral,au.account) (src/CalpixEscrow.sol#564)
+	- FHE.allow(b.debt,au.account) (src/CalpixEscrow.sol#565)
+	- FHE.allow(b.initBps,au.account) (src/CalpixEscrow.sol#566)
+	- FHE.allow(b.callBps,au.account) (src/CalpixEscrow.sol#567)
+	- FHE.allow(b.liqBps,au.account) (src/CalpixEscrow.sol#568)
+	- FHE.allow(b.totalCap,au.account) (src/CalpixEscrow.sol#569)
 	Event emitted after the call(s):
-	- AuditorSet(id,au.account,au.until) (src/CalpixEscrow.sol#529)
-Reentrancy in CalpixEscrow._requestClose(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#547-555):
+	- AuditorSet(id,au.account,au.until) (src/CalpixEscrow.sol#570)
+Reentrancy in CalpixEscrow._requestClose(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#610-618):
 	External calls:
-	- repaid = FHE.eq(a.book.debt,FHE.asEuint64(0)) (src/CalpixEscrow.sol#550)
-	- FHE.allowThis(repaid) (src/CalpixEscrow.sol#551)
-	- FHE.makePubliclyDecryptable(repaid) (src/CalpixEscrow.sol#552)
+	- repaid = FHE.eq(a.book.debt,FHE.asEuint64(0)) (src/CalpixEscrow.sol#613)
+	- FHE.allowThis(repaid) (src/CalpixEscrow.sol#614)
+	- FHE.makePubliclyDecryptable(repaid) (src/CalpixEscrow.sol#615)
 	Event emitted after the call(s):
-	- CheckRequested(id,Check.Close,FHE.toBytes32(repaid)) (src/CalpixEscrow.sol#554)
-Reentrancy in CalpixEscrow._setPending(uint256,CalpixEscrow.Agreement,CalpixEscrow.Check,ebool,bool) (src/CalpixEscrow.sol#591-609):
+	- CheckRequested(id,Check.Close,FHE.toBytes32(repaid)) (src/CalpixEscrow.sol#617)
+Reentrancy in CalpixEscrow._setPending(uint256,CalpixEscrow.Agreement,CalpixEscrow.Check,ebool,bool) (src/CalpixEscrow.sol#662-680):
 	External calls:
-	- FHE.allowThis(result) (src/CalpixEscrow.sol#592)
-	- FHE.allow(result,a.terms.lender) (src/CalpixEscrow.sol#593)
-	- FHE.allow(result,a.terms.borrower) (src/CalpixEscrow.sol#594)
-	- FHE.allow(result,au.account) (src/CalpixEscrow.sol#596)
-	- FHE.makePubliclyDecryptable(result) (src/CalpixEscrow.sol#602)
+	- FHE.allowThis(result) (src/CalpixEscrow.sol#663)
+	- FHE.allow(result,a.terms.lender) (src/CalpixEscrow.sol#664)
+	- FHE.allow(result,a.terms.borrower) (src/CalpixEscrow.sol#665)
+	- FHE.allow(result,au.account) (src/CalpixEscrow.sol#667)
+	- FHE.makePubliclyDecryptable(result) (src/CalpixEscrow.sol#673)
 	Event emitted after the call(s):
-	- CheckRequested(id,kind,FHE.toBytes32(result)) (src/CalpixEscrow.sol#604)
-Reentrancy in CalpixEscrow._setPending(uint256,CalpixEscrow.Agreement,CalpixEscrow.Check,ebool,bool) (src/CalpixEscrow.sol#591-609):
+	- CheckRequested(id,kind,FHE.toBytes32(result)) (src/CalpixEscrow.sol#675)
+Reentrancy in CalpixEscrow._setPending(uint256,CalpixEscrow.Agreement,CalpixEscrow.Check,ebool,bool) (src/CalpixEscrow.sol#662-680):
 	External calls:
-	- FHE.allowThis(result) (src/CalpixEscrow.sol#592)
-	- FHE.allow(result,a.terms.lender) (src/CalpixEscrow.sol#593)
-	- FHE.allow(result,a.terms.borrower) (src/CalpixEscrow.sol#594)
-	- FHE.allow(result,au.account) (src/CalpixEscrow.sol#596)
+	- FHE.allowThis(result) (src/CalpixEscrow.sol#663)
+	- FHE.allow(result,a.terms.lender) (src/CalpixEscrow.sol#664)
+	- FHE.allow(result,a.terms.borrower) (src/CalpixEscrow.sol#665)
+	- FHE.allow(result,au.account) (src/CalpixEscrow.sol#667)
 	Event emitted after the call(s):
-	- CheckSealed(id,kind,FHE.toBytes32(result)) (src/CalpixEscrow.sol#607)
-Reentrancy in CalpixEscrow.publish(uint256) (src/CalpixEscrow.sol#307-317):
+	- CheckSealed(id,kind,FHE.toBytes32(result)) (src/CalpixEscrow.sol#678)
+Reentrancy in CalpixEscrow.publish(uint256) (src/CalpixEscrow.sol#328-338):
 	External calls:
-	- FHE.makePubliclyDecryptable(p.result) (src/CalpixEscrow.sol#314)
+	- FHE.makePubliclyDecryptable(p.result) (src/CalpixEscrow.sol#335)
 	Event emitted after the call(s):
-	- CheckRequested(id,p.kind,FHE.toBytes32(p.result)) (src/CalpixEscrow.sol#316)
+	- CheckRequested(id,p.kind,FHE.toBytes32(p.result)) (src/CalpixEscrow.sol#337)
 Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-4
 INFO:Detectors:
 Detector: timestamp
-CalpixEscrow.open(CalpixEscrow.OpenParams,externalEuint64,externalEuint64,externalEuint64,externalEuint64,externalEuint64,bytes) (src/CalpixEscrow.sol#147-200) uses timestamp for comparisons
+CalpixEscrow.open(CalpixEscrow.OpenParams,externalEuint64,externalEuint64,externalEuint64,externalEuint64,externalEuint64,externalEuint64,bytes) (src/CalpixEscrow.sol#158-213) uses timestamp for comparisons
 	Dangerous comparisons:
-	- p.auditor != address(0) && p.auditorUntil <= block.timestamp (src/CalpixEscrow.sol#164)
-CalpixEscrow.publish(uint256) (src/CalpixEscrow.sol#307-317) uses timestamp for comparisons
+	- p.auditor != address(0) && p.auditorUntil <= block.timestamp (src/CalpixEscrow.sol#176)
+CalpixEscrow.publish(uint256) (src/CalpixEscrow.sol#328-338) uses timestamp for comparisons
 	Dangerous comparisons:
-	- block.timestamp > p.requestedAt + SEAL_TTL (src/CalpixEscrow.sol#313)
-CalpixEscrow.settle(uint256,bool,bytes) (src/CalpixEscrow.sol#342-359) uses timestamp for comparisons
+	- block.timestamp > p.requestedAt + SEAL_TTL (src/CalpixEscrow.sol#334)
+CalpixEscrow.settle(uint256,bool,bytes) (src/CalpixEscrow.sol#363-380) uses timestamp for comparisons
 	Dangerous comparisons:
-	- block.timestamp > p.publishedAt + REQUEST_TTL (src/CalpixEscrow.sol#347)
-CalpixEscrow.settleClose(uint256,bool,bytes) (src/CalpixEscrow.sol#361-381) uses timestamp for comparisons
+	- block.timestamp > p.publishedAt + REQUEST_TTL (src/CalpixEscrow.sol#368)
+CalpixEscrow.settleClose(uint256,bool,bytes) (src/CalpixEscrow.sol#382-402) uses timestamp for comparisons
 	Dangerous comparisons:
-	- block.timestamp > c.requestedAt + REQUEST_TTL (src/CalpixEscrow.sol#365)
-CalpixEscrow.proposeAuditor(uint256,address,uint64) (src/CalpixEscrow.sol#383-391) uses timestamp for comparisons
+	- block.timestamp > c.requestedAt + REQUEST_TTL (src/CalpixEscrow.sol#386)
+CalpixEscrow.proposeAuditor(uint256,address,uint64) (src/CalpixEscrow.sol#404-412) uses timestamp for comparisons
 	Dangerous comparisons:
-	- until <= block.timestamp (src/CalpixEscrow.sol#387)
-CalpixEscrow._settleCall(CalpixEscrow.Agreement,bool) (src/CalpixEscrow.sol#470-491) uses timestamp for comparisons
+	- until <= block.timestamp (src/CalpixEscrow.sol#408)
+CalpixEscrow.checksLeft(uint256,address) (src/CalpixEscrow.sol#448-452) uses timestamp for comparisons
 	Dangerous comparisons:
-	- block.timestamp >= a.cureDeadline (src/CalpixEscrow.sol#488)
-CalpixEscrow._applyProposedAuditor(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#512-530) uses timestamp for comparisons
+	- block.timestamp >= b.windowStart + CHECK_WINDOW (src/CalpixEscrow.sol#450)
+CalpixEscrow._settleCall(CalpixEscrow.Agreement,bool) (src/CalpixEscrow.sol#505-526) uses timestamp for comparisons
 	Dangerous comparisons:
-	- au.proposedUntil <= block.timestamp (src/CalpixEscrow.sol#515)
-CalpixEscrow._shortAtCall(CalpixEscrow.Agreement) (src/CalpixEscrow.sol#542-545) uses timestamp for comparisons
+	- block.timestamp >= a.cureDeadline (src/CalpixEscrow.sol#523)
+CalpixEscrow._settleSeize(CalpixEscrow.Agreement,CalpixEscrow.Pending,bool) (src/CalpixEscrow.sol#532-550) uses timestamp for comparisons
 	Dangerous comparisons:
-	- a.dueAt != 0 && block.timestamp > a.dueAt (src/CalpixEscrow.sol#543)
-CalpixEscrow._price(CalpixEscrow.Agreement) (src/CalpixEscrow.sol#574-584) uses timestamp for comparisons
+	- a.cureDeadline != 0 && block.timestamp < a.cureDeadline (src/CalpixEscrow.sol#534)
+CalpixEscrow._applyProposedAuditor(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#552-571) uses timestamp for comparisons
 	Dangerous comparisons:
-	- updatedAt == 0 || block.timestamp > updatedAt + a.terms.maxPriceAge (src/CalpixEscrow.sol#578)
-CalpixEscrow._setPending(uint256,CalpixEscrow.Agreement,CalpixEscrow.Check,ebool,bool) (src/CalpixEscrow.sol#591-609) uses timestamp for comparisons
+	- au.proposedUntil <= block.timestamp (src/CalpixEscrow.sol#555)
+CalpixEscrow._shortAtCall(CalpixEscrow.Agreement) (src/CalpixEscrow.sol#583-589) uses timestamp for comparisons
 	Dangerous comparisons:
-	- au.account != address(0) && block.timestamp <= au.until (src/CalpixEscrow.sol#596)
-CalpixEscrow._beforeBookChange(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#611-621) uses timestamp for comparisons
+	- a.dueAt != 0 && block.timestamp > a.dueAt (src/CalpixEscrow.sol#584)
+CalpixEscrow._cureWindowOver(CalpixEscrow.Agreement) (src/CalpixEscrow.sol#595-597) uses timestamp for comparisons
 	Dangerous comparisons:
-	- block.timestamp <= a.pending.publishedAt + REQUEST_TTL (src/CalpixEscrow.sol#613)
-CalpixEscrow._share(CalpixEscrow.Agreement,euint64) (src/CalpixEscrow.sol#623-630) uses timestamp for comparisons
+	- a.cureDeadline != 0 && block.timestamp >= a.cureDeadline (src/CalpixEscrow.sol#596)
+CalpixEscrow._price(CalpixEscrow.Agreement) (src/CalpixEscrow.sol#645-655) uses timestamp for comparisons
 	Dangerous comparisons:
-	- au.account != address(0) && block.timestamp <= au.until (src/CalpixEscrow.sol#628)
-CalpixEscrow._requireNoLiveSeize(CalpixEscrow.Agreement) (src/CalpixEscrow.sol#655-658) uses timestamp for comparisons
+	- updatedAt == 0 || block.timestamp > updatedAt + a.terms.maxPriceAge (src/CalpixEscrow.sol#649)
+CalpixEscrow._setPending(uint256,CalpixEscrow.Agreement,CalpixEscrow.Check,ebool,bool) (src/CalpixEscrow.sol#662-680) uses timestamp for comparisons
 	Dangerous comparisons:
-	- p.kind == Check.Seize && block.timestamp <= p.publishedAt + REQUEST_TTL (src/CalpixEscrow.sol#657)
-CalpixEscrow._requireSlotFree(CalpixEscrow.Agreement) (src/CalpixEscrow.sol#660-668) uses timestamp for comparisons
+	- au.account != address(0) && block.timestamp <= au.until (src/CalpixEscrow.sol#667)
+CalpixEscrow._beforeBookChange(uint256,CalpixEscrow.Agreement) (src/CalpixEscrow.sol#682-692) uses timestamp for comparisons
 	Dangerous comparisons:
-	- live && block.timestamp <= p.requestedAt + CHECK_HOLD (src/CalpixEscrow.sol#667)
-	- live = block.timestamp <= p.requestedAt + SEAL_TTL (src/CalpixEscrow.sol#664-666)
-	- live = block.timestamp <= p.publishedAt + REQUEST_TTL (src/CalpixEscrow.sol#664-666)
+	- block.timestamp <= a.pending.publishedAt + REQUEST_TTL (src/CalpixEscrow.sol#684)
+CalpixEscrow._share(CalpixEscrow.Agreement,euint64) (src/CalpixEscrow.sol#694-701) uses timestamp for comparisons
+	Dangerous comparisons:
+	- au.account != address(0) && block.timestamp <= au.until (src/CalpixEscrow.sol#699)
+CalpixEscrow._requireNoLiveSeize(CalpixEscrow.Agreement) (src/CalpixEscrow.sol#726-729) uses timestamp for comparisons
+	Dangerous comparisons:
+	- p.kind == Check.Seize && block.timestamp <= p.publishedAt + REQUEST_TTL (src/CalpixEscrow.sol#728)
+CalpixEscrow._spendCheck(uint256) (src/CalpixEscrow.sol#731-739) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp >= b.windowStart + CHECK_WINDOW (src/CalpixEscrow.sol#733)
+CalpixEscrow._requireSlotFree(CalpixEscrow.Agreement) (src/CalpixEscrow.sol#741-750) uses timestamp for comparisons
+	Dangerous comparisons:
+	- live && block.timestamp <= heldFrom + CHECK_HOLD (src/CalpixEscrow.sol#749)
+	- live = block.timestamp <= p.requestedAt + SEAL_TTL (src/CalpixEscrow.sol#745-747)
+	- live = block.timestamp <= p.publishedAt + REQUEST_TTL (src/CalpixEscrow.sol#745-747)
 Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#block-timestamp
-INFO:Slither:src/CalpixEscrow.sol analyzed (17 contracts with 76 detectors), 47 result(s) found
-slither exit 255
+INFO:Slither:src/CalpixEscrow.sol analyzed (17 contracts with 76 detectors), 55 result(s) found

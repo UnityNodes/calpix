@@ -54,7 +54,7 @@ The cost: a "short" computed before a real top-up can still be settled after it 
 
 ### 3a. A party parks a check to block the other
 
-Only one check is pending at a time. For five minutes (`CHECK_HOLD`) the other party cannot replace it, so a result that is about to be settled cannot be swapped away. After five minutes either of the two can replace it (`test_requestCheck_otherPartyCannotReplaceAFreshCheck`, `test_requestCheck_parkedCheckHoldsTheSlotForFiveMinutesOnly`). A parked check never blocks the seizure itself (`test_liquidate_cannotBeBlockedByAParkedCheck`), and the borrower's close request sits in its own slot (`test_closeRequest_cannotBlockTheLendersCheckOrLiquidation`).
+Only one check is pending at a time. For five minutes (`CHECK_HOLD`) the other party cannot replace it, so a result that is about to be settled cannot be swapped away. The five minutes count from the request, and again from the publish, so a result published late is still held (`test_hold_aLatePublishStillHoldsTheSlotForFiveMinutes`). After five minutes either of the two can replace it (`test_requestCheck_otherPartyCannotReplaceAFreshCheck`, `test_requestCheck_parkedCheckHoldsTheSlotForFiveMinutesOnly`). A parked check never blocks the seizure itself (`test_liquidate_cannotBeBlockedByAParkedCheck`), and the borrower's close request sits in its own slot (`test_closeRequest_cannotBlockTheLendersCheckOrLiquidation`).
 
 ### 3b. The lender changes the terms before the borrower accepts
 
@@ -66,7 +66,7 @@ The lender picks the tokens, the feed and the sealed numbers. `accept` takes a h
 
 ### 5. The lender liquidates a loan that recovered
 
-`liquidate` needs status Liquidatable. Two published, signed bits can set it: "short at the call line" once the cure window has run out, or "short at the liquidation line", which skips the window (`test_liquidationCheck_belowLiquidationLineSkipsCureWindow`). A borrower in Liquidatable can still top up and ask for a call check that returns the loan to Active (`test_liquidatable_borrowerCanTopUpAndReturnToActive`). At execution it recomputes "still short at the call line?" on ciphertexts and publishes that bit; `settle` seizes only if it is true, otherwise the agreement returns to Active.
+`liquidate` needs status Liquidatable. Two published, signed bits can set it: "short at the call line" once the cure window has run out, or "short at the liquidation line", which skips the window (`test_liquidationCheck_belowLiquidationLineSkipsCureWindow`). A borrower in Liquidatable can still top up and ask for a call check that returns the loan to Active (`test_liquidatable_borrowerCanTopUpAndReturnToActive`). At execution it recomputes "still short?" on ciphertexts, against the line that applies: the call line once a cure window has run out, the liquidation line otherwise. It publishes that bit, and `settle` seizes only if it is true. If it is false the agreement returns to Active, or to its margin call when a cure window is still open. So a single dip under the liquidation line does not leave the lender a standing right to seize after the price recovers (`test_liquidate_aTouchOfTheLiquidationLineDoesNotSeizeOnceThePriceIsBackAboveIt`, `test_liquidate_aTouchDuringAMarginCallKeepsTheCureWindow`).
 
 ### 6. The borrower takes out collateral below the ratio
 
@@ -162,7 +162,7 @@ Each row is an attack we ran, in a test or live on testnet, and what stopped it.
 | Lender probes the borrower's total borrowing with a throwaway agreement | Needs the borrower to accept and draw | `test_probe_aLenderCannotTestTheTotalWithoutTheBorrowerAcceptingAndDrawing` |
 | Rapid checks to narrow a hidden number | Seventh check in an hour reverts; borrower keeps its own budget | `test_budget_aSeventhCheckInAnHourIsRefused`, `test_budget_theBorrowerKeepsItsOwnChecksToCure` |
 | A stranger or a removed auditor reads the book | Not allowed by the ACL; a removed auditor keeps only what was already shared | `test_stranger_cannotReadBook`, `test_removeAuditor_stopsAccessToNewState` |
-| Find any agreed amount in the chain data of the live runs | None of 18 known amounts appears in calldata, event data or topics of 84 escrow transactions | [`scripts/scan-plaintext.mjs`](./scripts/scan-plaintext.mjs), run in CI |
+| Find any agreed amount in the chain data of the live runs | None of 18 known amounts appears in calldata, event data or topics of 71 escrow transactions | [`scripts/scan-plaintext.mjs`](./scripts/scan-plaintext.mjs), run in CI |
 
 ## What Calpix trusts
 

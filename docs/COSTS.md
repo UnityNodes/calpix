@@ -2,7 +2,7 @@
 
 Gas, FHE cost and decryption times. Part of the [Calpix README](../README.md).
 
-Gas on BSC testnet, from the logs above:
+Gas on BSC testnet, from the run logs in [`deployments/`](../deployments):
 
 | Call | Gas |
 |---|---|

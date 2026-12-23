@@ -12,7 +12,7 @@ export type Leaf = {
 
 export const RUN = {
   agreement: 2,
-  date: "20 Dec 2026",
+  date: "23 Dec 2026",
   closedAgreement: 1,
   book: [
     ["Principal", "10 cUSDC"],
@@ -42,7 +42,7 @@ export const LEAVES: Leaf[] = [
     txs: [
       {
         label: "open",
-        hash: "0xf86a7be514aaf8e6654599c9a6f7b236b5686aa5dbae056abaa6d7d80bf388ea",
+        hash: "0x044802f768f2dbe294bace6b726ca3591183bf02a941c9527fc5045a7c132257",
       },
     ],
   },
@@ -57,11 +57,11 @@ export const LEAVES: Leaf[] = [
     txs: [
       {
         label: "accept",
-        hash: "0x02f8bef9764097581aa74af342d47d718ec8aedae1c1cdd4d7ab8c54ccfa10cd",
+        hash: "0x2ae1a658e2ad628aa245eda5f3b810c5ccf8821bf70b686f4275ea4757a50cb6",
       },
       {
         label: "post",
-        hash: "0xcebb574541734e4c8ff58c2c27008e0894a4c949b14cd2d6fffb1c4c6878dca1",
+        hash: "0x04b507a76a6dd9ba022ca333037197a98105399c429a147f6e1174f3143706ba",
       },
     ],
   },
@@ -78,11 +78,11 @@ export const LEAVES: Leaf[] = [
     txs: [
       {
         label: "draw",
-        hash: "0xd0258cd58fc6373f8159269c0772e34137c526b1e0fce2ae1d788d983bd4c3bd",
+        hash: "0x85a145b52c05cb54371871b1e5c3fcbed68ebea648e711fa48a088fa4b91040a",
       },
       {
         label: "private check",
-        hash: "0x500cd861da64efe46fd364ac54b5c786a867d8cd2827d4c49e7ad5ac48665c88",
+        hash: "0xdc5f69e6f1fe7b61f874706ccf7eadd66b2d148f50debbd9916f5d5ba044aa19",
       },
     ],
   },
@@ -98,15 +98,15 @@ export const LEAVES: Leaf[] = [
     txs: [
       {
         label: "check",
-        hash: "0x5ff8f105b0a0fdeea63d05e8395dcd56b74cec479477ace255efdf62df05d36c",
+        hash: "0xe577398d1073c4e6d9848cfce291abd5fef0dde73aaaf5be83d41be1e20ead0d",
       },
       {
         label: "publish",
-        hash: "0x4e9e8e5e3b45163fde0b6451b768ec2b62aa42d991c5d9bf071d8ea8ffd62b72",
+        hash: "0x097059d156ef16271feba2f3e37e29e3a24be5c3f0506d39f4737756341ae8c0",
       },
       {
         label: "settle",
-        hash: "0x348e7240867e17135aad4017a5188daf7ebc1eb32b1af76a02d2236785d12c6f",
+        hash: "0x7803ebc6ccf37bc48d9f0a00e59fcad976dc9199d882b782973d6e52772ee4a9",
       },
     ],
   },
@@ -122,15 +122,15 @@ export const LEAVES: Leaf[] = [
     txs: [
       {
         label: "top up",
-        hash: "0xf815f5860aad8656387fe1830c4141834b7e9509e226022ebfe2157bd41efcf3",
+        hash: "0xc0fb13220b19c20c918bc69cb12f506e30ab6f2e8d8a89a0f1a931fa7fc36606",
       },
       {
         label: "publish",
-        hash: "0x00c5af6185186d648f43ca0cc02039d7f1f90c16025ee59a7d0e117e142b1cb6",
+        hash: "0xb5e174305bd1c90187d93292c79dee92cbbe1d0f35e4b0dd4192ed61e5f2c87d",
       },
       {
         label: "settle",
-        hash: "0xa849649509874c193f982ecb50d374da8b158bb6f3dc34b0a6fde2580164f7dd",
+        hash: "0x65d6ffdd5c41fa5331bc791eba965207214ae772af34e73a93cf9130ee7b58db",
       },
     ],
   },
@@ -146,11 +146,11 @@ export const LEAVES: Leaf[] = [
     txs: [
       {
         label: "liquidate",
-        hash: "0x20cc53b1a685a4930f28ba58d718ed3da851c053ad0af1e21555a9a3432caa78",
+        hash: "0x032361f5c34db44eb77e4ecbbe80e6ed81b648df223fbffdc5959b1210959d25",
       },
       {
         label: "settle",
-        hash: "0xe8c139dc13535f5ad754b9dc141e109f66f8237741c839e450cbf1a5dc0397fe",
+        hash: "0xf72a6473dc379dd335f07843cc9604894601b117b2f1938753efd27ca8cb81da",
       },
     ],
   },
@@ -172,7 +172,7 @@ export const MATRIX: Array<{ field: string; access: [boolean, boolean] }> = [
 ];
 
 export const COVENANT = {
-  date: "20 Dec 2026",
+  date: "23 Dec 2026",
   precedent: {
     quote:
       "limits its own borrowing to 1x NAV ... does not provide financials to lenders because there was a prior incident in which they gave their balance sheet to BlockFi, who used information gleaned from the financial document to decipher 3AC's trading strategies and copied them.",
@@ -192,15 +192,15 @@ export const COVENANT = {
       txs: [
         {
           label: "open",
-          hash: "0x1864b065c229698bf47e3809d1edbd2cdeab90e5b1150bf3d6bccac98468e5ee",
+          hash: "0x20fad62734783c6a9eb600b72f0c6659d9383f0895b2b2ff9deaf87badb3cead",
         },
         {
           label: "draw",
-          hash: "0x3406dd8721f5c57cf572745eb7c7923f66b764bffad4fcde3aebceac7ee5a34f",
+          hash: "0xd312e2592e889dcbe70e0fe395e755784c889223a378510de94ecf015641bde5",
         },
         {
           label: "private check",
-          hash: "0xf73f133bacce2a2777618665534152ad627c146b6dfb19f1b24b12ae5edd835e",
+          hash: "0xd8cec0e31af4762d2a3f8d0f9cbf518d2a7369d8dcda1d8b14732d2c4b544d2a",
         },
       ],
     },
@@ -213,11 +213,11 @@ export const COVENANT = {
       txs: [
         {
           label: "open",
-          hash: "0xdc1e02566e5470fcc40f904f6300161e046895931debf23a14753ca0cab7409e",
+          hash: "0x65e92b571f40c8d2df3786d2f8f240f5cf1b1d0e04765af0e78717d3716f0024",
         },
         {
           label: "draw",
-          hash: "0xc980c57781a82744865f8a85a3f72a6071cd7bdd48057615c554b776d5a4236d",
+          hash: "0x386143a997398c162b9d3bf27de560e5d1ad6d0f096f1137b4bb782ece4fdf8a",
         },
       ],
     },
@@ -230,15 +230,15 @@ export const COVENANT = {
       txs: [
         {
           label: "check",
-          hash: "0xfc73e0691251aacad7c787c975d67db0ca1df5f5b274dfe4a6e820620bbe1d9b",
+          hash: "0x4324f55d617bbfd65f520186faf6dafd9d1bbd53f23ceb5342247b27d5c31ada",
         },
         {
           label: "publish",
-          hash: "0x505334b3a4074a3809f986613c9ca5d0f131f641f996e3903f77f7e2a0d8c72c",
+          hash: "0x03e6c8d21f6bdf01b124b847d54fce5b576f3f9eea51adc77eb9dee04ee5a47d",
         },
         {
           label: "settle",
-          hash: "0x4de06fea1deb2c98828b03b6451454dec02afc5e3272d2cb99465f8770253ff9",
+          hash: "0x0244d5e5bf90fd4f5ece347cd75802b7f5e469e4651be0719c9854a64ef9c133",
         },
       ],
     },
@@ -251,11 +251,11 @@ export const COVENANT = {
       txs: [
         {
           label: "open",
-          hash: "0xcb4674a30a1faf284869c2dda25bb43ac41b465030ca1f04caeef9824264cb80",
+          hash: "0xe4fc3387d496bc69f82ce643bc508b470a36c2c1d34e47c23634005ea40e4c50",
         },
         {
           label: "draw",
-          hash: "0x8b4a0a8dadc1d5a7236b06877e04ddb18090ec35e6d676003a5328f93bb70d26",
+          hash: "0x71790c36ce28107ee68ace3a386e3f0cbdba0d13b8b33c4e60bc1b0825f0aaff",
         },
       ],
     },
@@ -268,19 +268,19 @@ export const COVENANT = {
       txs: [
         {
           label: "repay",
-          hash: "0x10d1da10fba9874ed8bc12c4af5cfea313fadc6cf93c6ed1106c3eb260946570",
+          hash: "0x0df6a61f4c0617dd1c522dbe97ace6c23f630c769926a5d490e29ee447261255",
         },
         {
           label: "check",
-          hash: "0x41079052f85d0ee938f08cb153ff517068bf6056c5c54372b42847e255f0bfb1",
+          hash: "0xc6e8d5ff2888194aff2945e7837c3ff0c7416f05363fe9767ffed9b2caacc691",
         },
         {
           label: "publish",
-          hash: "0xd016c8c7008f0ef5fdff2f8c02530b4f4dfa6ab6fc2f64d54f052a680cc5bfe6",
+          hash: "0xc101dcbf0dd783a1b275659e60183f5720e5011e357bc6f1a9c63354f155296c",
         },
         {
           label: "settle",
-          hash: "0x372eff007c67aee7982d7b795c0c357ae5b1b6cbbe1ea672fda5ffa72ade01bb",
+          hash: "0x8a0b2e8ce3969473389581d95047cd761df08df14b93d92437d86c4dfd91c464",
         },
       ],
     },

@@ -1,0 +1,27 @@
+16:44:03 BNB/USD 448.44307961; collateral 0.03 BNB ≈ $13.45, loan $5, initial ratio 174%
+16:44:09 lender mint USDCMock       0x85d5991c9f23766186336cb8a583b3ad7e6d658f4a462e5f0d51971b94a5431f gas 52575
+16:44:14 lender approve             0x04771612d5364076643893e7c946490c4ddf57f86a1f87044415517e70edf5ed gas 46892
+16:44:19 lender wrap → cUSDCMock    0x514dc4e0c284672cb2bb1582a40838c08192d48b19709f77f9bb8dccffcb50f6 gas 349560
+16:44:25 lender operator cUSDC      0x2fdb42c46499c7daa3f2bb86e483df5474d5e6344bf6fa81874d15cc71f4ad0e gas 51210
+16:44:33 borrower operator cWBNB    0x3b46683337e23c60c6c2e06948c5566d94cb2ace7aea8e69727a278f74ec65ba gas 46376
+16:44:38 borrower operator cUSDC    0xe15093458490db8fb7a3709bb45b2e08807ceaa1f2a27c40478cd3c5363ef366 gas 51210
+16:44:41 borrower cWBNB before: 83440 units
+16:45:00 open (encrypted terms)     0x8a4a9e772b431023d2ee2733a6ea0b6067bd0d062c472ba77ff2d364ca87040a gas 1536051
+16:45:00 agreement #1 status Open
+16:45:06 accept (bound to terms hash) 0x40f9c58e8259304da6304e67659b31352ef668b1ba7c99215a0e4d6597acb173 gas 325986
+16:45:25 postCollateral (encrypted) 0x193177033adf1e9a8020331faba591a376ec5f32ea98448decde768440583eec gas 760070
+16:45:30 draw                       0x1fc03bfe13da02e82c55748f0af6112a90029e22b9d15c1480ba2753cf7d9363 gas 1001906
+16:45:30 status Active
+16:45:39 borrower sees: collateral 30000 units, debt 5050000, cUSDC balance 102150000
+16:45:42 auditor sees: debt 5050000
+16:45:48 requestCheck(Call)         0x75ca6d68262865a19ee26eef8fcbda049105f3da705b4b74852e34a2b1d09c85 gas 477011
+16:45:54 sealed bit = false, read by 0x750a2A only (6530 ms)
+16:45:55 nothing to act on, the bit stays sealed and status stays Active
+16:45:55 status after call check Active
+16:46:14 repay (encrypted)          0x3736928fb8cddc822053f665f3767282b557f7cbc01373366902f7d788f24d46 gas 845611
+16:46:19 requestCheck(Close)        0xb62e979828d0643c4921b96b722f766ef938a821247d4df265e26f2d3c7cfd45 gas 201511
+16:46:22 public bit = true (2308 ms via relayer)
+16:46:27 settleClose                0x8eb143647ff746e2823d55e1a6fa8c9a1ef432795f52f425227f680fc1480fa5 gas 880560
+16:46:27 status after close Closed
+16:46:30 borrower cWBNB after: 83440 units (before 83440)
+16:46:30 E2E OK

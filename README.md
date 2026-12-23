@@ -4,7 +4,7 @@
 
 Margin loans the market can't read: a bilateral loan escrow on BNB Chain where the amounts and the liquidation line stay encrypted with Zama FHE, and the contract still runs the margin call and the liquidation.
 
-[App](https://calpix.unitynodes.com/app) · [Site](https://calpix.unitynodes.com) · [Contract on BSC testnet](https://testnet.bscscan.com/address/0x78Cc260a0376A983c69BA6Eb30208c226ad7f699) · [Privacy model](./PRIVACY.md) · [Live runs](./docs/RUNS.md)
+[App](https://calpix.unitynodes.com/app) · [Site](https://calpix.unitynodes.com) · [Contract on BSC testnet](https://testnet.bscscan.com/address/0x92207D19523E8241c7B1eAcA210FfA191b6022EA) · [Privacy model](./PRIVACY.md) · [Live runs](./docs/RUNS.md)
 
 - **What is encrypted.** Principal, fee, collateral, debt and the opening, call and liquidation lines. Only the lender, the borrower and an auditor the borrower accepts can decrypt them.
 - **What the chain learns.** The status of the loan, never an amount. A check of the lines stays sealed between the parties; one bit goes public only when the status has to move.
@@ -24,8 +24,8 @@ Margin loans the market can't read: a bilateral loan escrow on BNB Chain where t
 | Criterion | Evidence |
 |---|---|
 | Use case | [Who it is for](./docs/USE-CASE.md), [Why this needs FHE](#why-this-needs-fhe), [A cap on total borrowing](#a-cap-on-total-borrowing-across-lenders): a check across lenders that no custodian can run |
-| Confidentiality design | [PRIVACY.md](./PRIVACY.md): 14 threats; each one the contract can stop names its test, and the two it cannot (metadata, wrapping) are stated as limits; `test_probe_publishedBitsBracketTheCallPrice` against `test_probe_sealedBitsLeaveTheCallPriceUnknown`; CI scans 84 live escrow transactions for 18 known amounts and finds none ([`scripts/scan-plaintext.mjs`](./scripts/scan-plaintext.mjs)) |
-| Functionality | 88 tests in CI; seven agreements run end to end by script on BSC testnet through Zama's relayer and KMS, every transaction in [docs/RUNS.md](./docs/RUNS.md) |
+| Confidentiality design | [PRIVACY.md](./PRIVACY.md): 14 threats; each one the contract can stop names its test, and the two it cannot (metadata, wrapping) are stated as limits; `test_probe_publishedBitsBracketTheCallPrice` against `test_probe_sealedBitsLeaveTheCallPriceUnknown`; CI scans 71 live escrow transactions for 18 known amounts and finds none ([`scripts/scan-plaintext.mjs`](./scripts/scan-plaintext.mjs)) |
+| Functionality | 95 tests in CI; six agreements run end to end by script on BSC testnet through Zama's relayer and KMS, every transaction in [docs/RUNS.md](./docs/RUNS.md) |
 | UX | [calpix.unitynodes.com/app](https://calpix.unitynodes.com/app); agreement pages readable without a wallet, with a public timeline |
 | Mainnet readiness | [Path to mainnet](#path-to-mainnet), [Cost](./docs/COSTS.md), [Known limits](#known-limits), [`docs/slither.txt`](./docs/slither.txt), [SECURITY.md](./SECURITY.md) |
 
@@ -104,26 +104,26 @@ If every check published its bit, anyone could line the bits up against the publ
 
 | Contract | Address |
 |---|---|
-| CalpixEscrow | [`0x78Cc260a0376A983c69BA6Eb30208c226ad7f699`](https://testnet.bscscan.com/address/0x78Cc260a0376A983c69BA6Eb30208c226ad7f699) |
+| CalpixEscrow | [`0x92207D19523E8241c7B1eAcA210FfA191b6022EA`](https://testnet.bscscan.com/address/0x92207D19523E8241c7B1eAcA210FfA191b6022EA) |
 | ConfidentialWBNB (cWBNB, ERC-7984 wrapper over WBNB) | [`0x3E20Aa224A3d17317B5D81f669CA7387D2fb4730`](https://testnet.bscscan.com/address/0x3E20Aa224A3d17317B5D81f669CA7387D2fb4730) |
 | Zama cUSDCMock, the debt token | [`0xbD875FBC6048461f703691793049Da082CeF9e78`](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) |
 | Chainlink BNB/USD | [`0x2514895c72f50D8bd4B4F9b1110F0D6bD2c97526`](https://testnet.bscscan.com/address/0x2514895c72f50D8bd4B4F9b1110F0D6bD2c97526) |
 | DemoFeeds, gives each user a price feed they own, for the demo | [`0x1a162E281d63c00e1dD6E96EF7B0Bd860680c55B`](https://testnet.bscscan.com/address/0x1a162E281d63c00e1dD6E96EF7B0Bd860680c55B) |
 
-Both contracts are verified on Sourcify: [CalpixEscrow](https://repo.sourcify.dev/97/0x78Cc260a0376A983c69BA6Eb30208c226ad7f699), [DemoFeeds](https://repo.sourcify.dev/97/0x1a162E281d63c00e1dD6E96EF7B0Bd860680c55B). Every agreement below ran through Zama's relayer and KMS, and anyone can decrypt its terms in the app as the public demo auditor.
+Both contracts are verified on Sourcify: [CalpixEscrow](https://repo.sourcify.dev/97/0x92207D19523E8241c7B1eAcA210FfA191b6022EA), [DemoFeeds](https://repo.sourcify.dev/97/0x1a162E281d63c00e1dD6E96EF7B0Bd860680c55B). Every agreement below ran through Zama's relayer and KMS, and anyone can decrypt its terms in the app as the public demo auditor.
 
 | Agreement | What it shows | Log |
 |---|---|---|
-| [#1](https://calpix.unitynodes.com/app/a/1) | Draw, sealed routine check, repay, close | [e2e](./deployments/e2e-bsc-testnet-2026-12-20-v5.log) |
-| [#2](https://calpix.unitynodes.com/app/a/2) | Margin call, a zero top-up that does not erase it, cure, second call, liquidation: the lender receives exactly 0.022563 cWBNB | [e2e-liquidation](./deployments/e2e-liquidation-bsc-testnet-2026-12-20-v5.log) |
-| [#3](https://calpix.unitynodes.com/app/a/3), [#4](https://calpix.unitynodes.com/app/a/4), [#5](https://calpix.unitynodes.com/app/a/5) | Two lenders and a cap on total borrowing | [e2e-covenant](./deployments/e2e-covenant-bsc-testnet-2026-12-20-v5.log) |
-| [#6](https://calpix.unitynodes.com/app/a/6), [#10](https://calpix.unitynodes.com/app/a/10) | The keeper takes a loan from a routine check to liquidation with nobody pressing a button | [20 Dec](./deployments/e2e-keeper-bsc-testnet-2026-12-20-v5.log), [23 Dec](./deployments/e2e-keeper-bsc-testnet-2026-12-23-v5.log) |
+| [#1](https://calpix.unitynodes.com/app/a/1) | Draw, sealed routine check, repay, close | [e2e](./deployments/e2e-bsc-testnet-2026-12-23-v6.log) |
+| [#2](https://calpix.unitynodes.com/app/a/2) | Margin call, a zero top-up that does not erase it, cure, second call, liquidation: the lender receives exactly 0.022563 cWBNB | [e2e-liquidation](./deployments/e2e-liquidation-bsc-testnet-2026-12-23-v6.log) |
+| [#3](https://calpix.unitynodes.com/app/a/3), [#4](https://calpix.unitynodes.com/app/a/4), [#5](https://calpix.unitynodes.com/app/a/5) | Two lenders and a cap on total borrowing | [e2e-covenant](./deployments/e2e-covenant-bsc-testnet-2026-12-23-v6.log) |
+| [#6](https://calpix.unitynodes.com/app/a/6) | The keeper takes a loan from a routine check to liquidation with nobody pressing a button | [e2e-keeper](./deployments/e2e-keeper-bsc-testnet-2026-12-23-v6.log) |
 
 Every transaction, with ratios and links, is in [docs/RUNS.md](./docs/RUNS.md). Gas and FHE cost are in [docs/COSTS.md](./docs/COSTS.md).
 
 ## Run it
 
-Needs Foundry 1.7.1 (the version CI pins) and Node 22. The first compile takes three to seven minutes and about 4 GB of RAM, because `via_ir` compiles Zama's host contracts for the tests; after that the 88 tests run in seconds.
+Needs Foundry 1.7.1 (the version CI pins) and Node 22. The first compile takes three to seven minutes and about 4 GB of RAM, because `via_ir` compiles Zama's host contracts for the tests; after that the 95 tests run in seconds.
 
 ```bash
 npm ci

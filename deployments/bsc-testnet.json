@@ -1,6 +1,6 @@
 {
   "chainId": 97,
-  "CalpixEscrow": "0x78Cc260a0376A983c69BA6Eb30208c226ad7f699",
+  "CalpixEscrow": "0x92207D19523E8241c7B1eAcA210FfA191b6022EA",
   "ConfidentialWBNB": "0x3E20Aa224A3d17317B5D81f669CA7387D2fb4730",
   "WBNB": "0xae13d989daC2f0dEbFf460aC112a837C89BAa7cd",
   "cUSDCMock": "0xbD875FBC6048461f703691793049Da082CeF9e78",
@@ -12,12 +12,14 @@
   "CalpixEscrowV2": "0xef6d39940286D04d84E46363e900695BbFC2C4b3",
   "DemoPriceFeedV1": "0x3DF86aBE4017d3887b7FFb3605FBfC0Ab3Aa73ae",
   "DemoFeeds": "0x1a162E281d63c00e1dD6E96EF7B0Bd860680c55B",
-  "CalpixEscrowBlock": 149573662,
+  "CalpixEscrowBlock": 150185793,
   "CalpixEscrowV3": "0x7A1D15b90062042BBA65Cd64351216D27b7A8e26",
   "CalpixEscrowV3Block": 149379468,
   "CalpixEscrowV4": "0x80b780C5964e282Cf39db2Ede3c3D5c453f1B074",
   "CalpixEscrowV4Block": 149555799,
   "demoAuditor": "0x85f2696bB83c527d76b5e0806ACCa1338e2CfcDe",
   "demoAuditorPrivateKey": "0x95f62a925b31e878dfde420ae81d59526a34ff89174596361b994207af748494",
-  "demoAuditorNote": "Public on purpose: a testnet key with no funds that holds read access to agreements 2 and 3, so a judge can decrypt real values without a wallet."
+  "demoAuditorNote": "Public on purpose: a testnet key with no funds that holds read access to the demo agreements, so a judge can decrypt real values without a wallet.",
+  "CalpixEscrowV5": "0x78Cc260a0376A983c69BA6Eb30208c226ad7f699",
+  "CalpixEscrowV5Block": 149573662
 }
