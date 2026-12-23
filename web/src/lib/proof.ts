@@ -263,7 +263,7 @@ export const COVENANT = {
       title: "The borrower repays $3 to B",
       alert: false,
       lenderLearns:
-        "One bit: covered. The margin call ends. A never learns who was repaid or how much.",
+        "One bit: covered. The margin call ends. A never learns how much was repaid.",
       borrowerKnows: "Total borrowing $7 of $8.",
       txs: [
         {

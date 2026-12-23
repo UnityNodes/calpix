@@ -29,7 +29,11 @@ export function SealedBook({ a, price, onRead }: { a: Agreement; price?: number;
   const demoReader = a.auditor.account.toLowerCase() === DEMO_AUDITOR.address.toLowerCase();
 
   const open = async (reader: WalletClient | undefined = wallet, demo = false) => {
-    if (!reader?.account) return;
+    if (!reader?.account) {
+      setMessage("The wallet is not ready. Check that it is connected and on BSC testnet.");
+      setState("error");
+      return;
+    }
     setState("busy");
     setMessage("");
     setAsDemo(demo);
@@ -56,7 +60,7 @@ export function SealedBook({ a, price, onRead }: { a: Agreement; price?: number;
       setState("idle");
     } catch (e) {
       const text = explain(e);
-      setMessage(/not (authorized|allowed)|acl|permission/i.test(text) ? "This wallet has no read access to this agreement." : text);
+      setMessage(/not (authorized|allowed)|\bacl\b/i.test(text) ? "This wallet has no read access to this agreement." : text);
       setState("error");
     }
   };
@@ -75,9 +79,15 @@ export function SealedBook({ a, price, onRead }: { a: Agreement; price?: number;
   ];
 
   return (
-    <section className="leaf p-5 md:p-6">
-      <div className="flex items-center justify-between gap-3">
+    <section id="book" className="leaf scroll-mt-6 p-5 md:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-sm font-bold tracking-[0.12em] uppercase">Encrypted terms and balances</h2>
+        {demoReader && !(book && !asDemo) && (
+          <button type="button" className="cx-btn cx-btn-solid h-9 px-3 text-[13px]" disabled={state === "busy"} onClick={() => open(demoAuditorWallet(), true)}>
+            <LockSimpleOpenIcon size={15} weight="bold" />
+            {state === "busy" && asDemo ? "Decrypting through Zama's KMS" : book ? "Decrypt again" : "No wallet? Decrypt as the public demo auditor"}
+          </button>
+        )}
         {address && (
           <button type="button" className="cx-btn h-9 px-3 text-[13px]" disabled={state === "busy"} onClick={() => open()}>
             {book ? <LockSimpleOpenIcon size={15} weight="bold" /> : <LockSimpleIcon size={15} weight="bold" />}
@@ -110,17 +120,16 @@ export function SealedBook({ a, price, onRead }: { a: Agreement; price?: number;
       {!address && !demoReader && <p className="mt-4 text-sm text-dim">Connect the wallet of the lender, the borrower or the auditor to decrypt.</p>}
       {demoReader && !(book && !asDemo) && (
         <div className="mt-5 border-t border-crease pt-4">
-          <button type="button" className="cx-btn h-9 px-3 text-[13px]" disabled={state === "busy"} onClick={() => open(demoAuditorWallet(), true)}>
-            <LockSimpleOpenIcon size={15} weight="bold" />
-            {state === "busy" && asDemo ? "Decrypting through Zama's KMS" : book ? "Decrypt again" : "No wallet? Decrypt as the public demo auditor"}
-          </button>
-          {book && (a.status === "Liquidated" || a.status === "Closed") && (
-            <p className="mt-3 max-w-[62ch] text-xs text-paper/70">Debt and collateral read zero because this loan has ended. The terms keep their values.</p>
+          {book && asDemo && (
+            <p className="max-w-[62ch] text-xs text-paper/80">
+              Decrypted just now from the chain by Zama&apos;s KMS: the principal, the fee, the three lines and the cap are the terms
+              this loan ran on.{(a.status === "Liquidated" || a.status === "Closed") && " Debt and collateral read zero because the loan has ended."}
+            </p>
           )}
           <p className="mt-3 max-w-[62ch] text-xs text-dim">
-            The borrower granted read access on this agreement to a demo auditor whose testnet key is public, so anyone can check
-            that the numbers come from the chain. This browser signs with that key and Zama&apos;s KMS decrypts the ciphertexts above.
-            The demo auditor can read; it cannot check, publish or move funds.
+            After this loan ended, the lender proposed and the borrower accepted a demo auditor whose testnet key is public, so
+            anyone can check that the numbers come from the chain. This browser signs with that key and Zama&apos;s KMS decrypts
+            the ciphertexts above. The demo auditor can read and pass on what it reads; it cannot check, publish or move funds.
           </p>
         </div>
       )}
@@ -141,8 +150,8 @@ export function SealedBook({ a, price, onRead }: { a: Agreement; price?: number;
                 ))}
               </dl>
               <p className="mt-4 max-w-[62ch] text-xs text-dim">
-                These numbers come from the script that ran this loan on {RUN.date}, not from the chain: the chain holds only
-                ciphertexts. A party&apos;s wallet decrypts the same values with the button above. Testnet demo amounts.
+                These are the balances the parties decrypted while the loan was live on {RUN.date}, as the run script logged them.
+                They cannot be decrypted again because the contract has since set them to zero. A party&apos;s wallet decrypted these during the loan; now that it has ended, debt and collateral read zero. Testnet demo amounts.
               </p>
             </>
           )}

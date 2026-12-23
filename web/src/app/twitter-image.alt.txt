@@ -1,0 +1,1 @@
+Calpix: margin loans the market can't read. Collateral, debt and the liquidation line stay encrypted with Zama FHE.

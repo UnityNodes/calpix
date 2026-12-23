@@ -3,6 +3,7 @@
 import { ArrowUpRightIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { ADDR, EXPLORER } from "@/lib/config";
+import { moment } from "@/lib/format";
 
 type Entry = { block: number; time: number; tx: string; event: string; says: string };
 
@@ -41,7 +42,7 @@ export function PublicTimeline({ id }: { id: string }) {
           {entries.map((e, i) => (
             <li key={`${e.tx}-${i}`} className="grid gap-1 border-t border-crease pt-3 sm:grid-cols-[9.5rem_1fr_auto] sm:gap-4">
               <span className="font-mono text-[11px] text-dim">
-                {new Date(e.time * 1000).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                {moment(e.time)}
               </span>
               <span className="text-sm text-paper/85">{e.says}</span>
               <a

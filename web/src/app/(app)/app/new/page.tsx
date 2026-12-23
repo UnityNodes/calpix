@@ -7,7 +7,7 @@ import { decodeEventLog, isAddress, parseUnits, zeroAddress } from "viem";
 import { Steps } from "@/components/app/steps";
 import { demoFeedsAbi } from "@/lib/abi";
 import { readDemoFeed } from "@/lib/chain";
-import { NO_CAP, ADDR } from "@/lib/config";
+import { NO_CAP, ADDR, DEMO_AUDITOR } from "@/lib/config";
 import { escrowAbi } from "@/lib/escrow-abi";
 import { encrypt64 } from "@/lib/fhe";
 import { useRunner } from "@/lib/hooks";
@@ -31,9 +31,9 @@ const CURE = [
 
 function Field({ label, hint, sealed, children }: { label: string; hint?: string; sealed?: boolean; children: ReactNode }) {
   return (
-    <label className="grid gap-1.5">
+    <label className="grid content-start gap-1.5">
       <span className="flex items-center gap-1.5 text-[11px] tracking-[0.16em] text-dim uppercase">
-        {sealed && <LockSimpleIcon size={12} weight="bold" className="text-peach" />}
+        {sealed && <LockSimpleIcon size={12} weight="bold" className="shrink-0 text-peach" />}
         {label}
       </span>
       {children}
@@ -62,13 +62,25 @@ export default function NewAgreement() {
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   const bps = (v: string) => BigInt(Math.round(Number(v) * 100));
-  const ratiosOk = Number(form.init) >= Number(form.call) && Number(form.call) >= Number(form.liq) && Number(form.liq) >= 100;
+  const amount = (v: string) => (/^\d{1,12}(\.\d{1,6})?$/.test(v) ? parseUnits(v, 6) : null);
+  const percent = (v: string) => /^\d{1,5}(\.\d{1,2})?$/.test(v);
+  const principal = amount(form.principal);
+  const fee = form.fee === "" ? 0n : amount(form.fee);
+  const cap = form.cap === "" ? NO_CAP : amount(form.cap);
+  const ratiosOk =
+    [form.init, form.call, form.liq].every(percent) &&
+    Number(form.init) >= Number(form.call) &&
+    Number(form.call) >= Number(form.liq) &&
+    Number(form.liq) >= 100;
   const borrowerOk = isAddress(form.borrower) && form.borrower.toLowerCase() !== address?.toLowerCase();
-  const auditorOk = form.auditor === "" || (isAddress(form.auditor) && form.auditor.toLowerCase() !== form.borrower.toLowerCase());
-  const capOk = form.cap === "" || Number(form.cap) >= Number(form.principal) + Number(form.fee || 0);
-  const feeOk = Number(form.fee) >= 0 && Number(form.fee) <= Number(form.principal);
-  const valid =
-    Boolean(address) && borrowerOk && auditorOk && ratiosOk && feeOk && capOk && Number(form.principal) > 0 && Number(form.penalty) <= 20;
+  const publicAuditor = form.auditor.toLowerCase() === DEMO_AUDITOR.address.toLowerCase();
+  const auditorOk =
+    form.auditor === "" || (isAddress(form.auditor) && form.auditor.toLowerCase() !== form.borrower.toLowerCase() && !publicAuditor);
+  const amountsOk = principal !== null && principal > 0n && fee !== null && fee <= principal && cap !== null && cap >= principal + fee;
+  const feeOk = fee !== null && principal !== null && fee <= principal;
+  const capOk = cap !== null && principal !== null && fee !== null && cap >= principal + fee;
+  const penaltyOk = percent(form.penalty) && Number(form.penalty) <= 20;
+  const valid = Boolean(address) && borrowerOk && auditorOk && ratiosOk && amountsOk && penaltyOk;
 
   const submit = () =>
     run(async () => {
@@ -121,23 +133,23 @@ export default function NewAgreement() {
   return (
     <div className="grid gap-10 lg:grid-cols-[1fr_20rem]">
       <div>
-        <h1 className="font-display text-[clamp(2rem,5vw,3.4rem)] leading-none font-extrabold text-peach uppercase">New agreement</h1>
+        <h1 className="font-display text-[clamp(1.5rem,5vw,3.4rem)] leading-none font-extrabold text-peach uppercase">New agreement</h1>
         <p className="mt-2 max-w-[60ch] text-sm text-paper/70">
           You are the lender. Fields with a lock are encrypted before they leave this page; the rest is public on chain.
         </p>
 
         <div className="mt-8 grid gap-8">
-          <fieldset className="leaf grid gap-5 p-5 md:grid-cols-2 md:p-6">
+          <fieldset className="leaf grid items-start gap-5 p-5 md:grid-cols-2 md:p-6">
             <legend className="sr-only">Parties</legend>
             <Field label="Borrower address" hint={form.borrower && !borrowerOk ? "Enter another wallet's address." : undefined}>
               <input className="cx-input" value={form.borrower} onChange={set("borrower")} placeholder="0x…" spellCheck={false} />
             </Field>
-            <Field label="Auditor address, optional" hint="Gets read access for 30 days once the borrower accepts.">
+            <Field label="Auditor address, optional" hint={publicAuditor ? "This is the public demo auditor. Its key is published, so anyone could read this agreement." : "Gets read access once the borrower accepts, until 30 days from now."}>
               <input className="cx-input" value={form.auditor} onChange={set("auditor")} placeholder="0x…" spellCheck={false} />
             </Field>
           </fieldset>
 
-          <fieldset className="leaf grid gap-5 p-5 md:grid-cols-2 md:p-6">
+          <fieldset className="leaf grid items-start gap-5 p-5 md:grid-cols-2 md:p-6">
             <legend className="sr-only">Sealed terms</legend>
             <Field label="Principal, cUSDC" sealed>
               <input className="cx-input" inputMode="decimal" value={form.principal} onChange={set("principal")} />
@@ -171,7 +183,7 @@ export default function NewAgreement() {
             </Field>
           </fieldset>
 
-          <fieldset className="leaf grid gap-5 p-5 md:grid-cols-2 md:p-6">
+          <fieldset className="leaf grid items-start gap-5 p-5 md:grid-cols-2 md:p-6">
             <legend className="sr-only">Public terms</legend>
             <Field label="Price feed">
               <select className="cx-input" value={form.feed} onChange={set("feed")}>
@@ -207,9 +219,9 @@ export default function NewAgreement() {
       <aside className="grid content-start gap-4 lg:sticky lg:top-8">
         <div className="leaf p-5">
           <h2 className="font-display text-sm font-bold tracking-[0.12em] uppercase">Collateral and loan</h2>
-          <p className="mt-3 text-sm text-paper/75">Borrower pledges cWBNB, lender lends cUSDC. Both are Zama confidential tokens on BSC testnet.</p>
+          <p className="mt-3 text-sm text-paper/75">Borrower pledges cWBNB, lender lends cUSDC. Both are ERC-7984 confidential tokens on BSC testnet: cUSDC is Zama&apos;s mock, cWBNB is our wrapper over WBNB.</p>
           <button type="button" className="cx-btn cx-btn-solid mt-5 w-full justify-center" disabled={!valid || busy} onClick={submit}>
-            {busy ? "Working" : address ? "Encrypt and open" : "Connect a wallet"}
+            {busy ? "Working" : address ? "Encrypt and open" : "Connect a wallet above first"}
           </button>
           <Steps steps={steps} error={error} />
         </div>

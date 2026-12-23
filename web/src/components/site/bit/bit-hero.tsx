@@ -26,11 +26,14 @@ export function BitHero() {
     if (!el) return;
     let raf = 0;
     let api: ReturnType<typeof createDither> | null = null;
+    let gone = false;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const start = () => {
-      const compact = window.innerWidth < 768;
+      if (gone) return;
+      const compact = window.innerWidth < 1024;
       api = createDither(el, compact ? 4 : 5, compact);
       const loop = (t: number) => {
-        api!.draw(frame.current, t);
+        api!.draw(frame.current, still ? 0 : t);
         raf = requestAnimationFrame(loop);
       };
       raf = requestAnimationFrame(loop);
@@ -41,6 +44,7 @@ export function BitHero() {
     window.addEventListener("resize", onResize);
     window.addEventListener("pointermove", onMove);
     return () => {
+      gone = true;
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("pointermove", onMove);
@@ -58,7 +62,7 @@ export function BitHero() {
 
   return (
     <section className="relative flex min-h-svh flex-col overflow-hidden pt-24">
-      <div className="relative mx-auto flex w-full max-w-[90rem] flex-1 flex-col px-6 md:static md:px-12">
+      <div className="relative mx-auto flex w-full max-w-[90rem] flex-1 flex-col px-6 md:px-12 lg:static">
         <div className="relative z-10 max-w-[46rem] pt-[3vh] md:pt-[4vh]">
           <p className="font-mono text-[11px] tracking-[0.28em] text-dim uppercase">For credit desks and market makers · BNB Chain</p>
           <h1 className="font-display mt-5 text-[clamp(1.7rem,4.2vw,4rem)] leading-[0.95] font-extrabold whitespace-nowrap uppercase">
@@ -87,12 +91,12 @@ export function BitHero() {
 
         <canvas
           ref={canvas}
-          className="mt-6 h-[30svh] w-full [image-rendering:pixelated] md:absolute md:inset-0 md:mt-0 md:h-full"
+          className="mt-6 h-[30svh] w-full [image-rendering:pixelated] lg:absolute lg:inset-0 lg:mt-0 lg:h-full"
           aria-hidden="true"
         />
         <div className="relative z-10 mt-auto pb-8">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
-            <div className="w-full max-w-[64rem] bg-ink/85 p-4 md:p-5">
+            <div className="w-full max-w-[64rem] bg-ink/95 p-4 md:p-5">
               <p className="font-mono text-[10px] tracking-[0.2em] text-dim uppercase">
                 A real testnet loan, step {leaf.n} of 6 · {leaf.title} · BNB ${PRICES[step]}
               </p>
@@ -120,7 +124,7 @@ export function BitHero() {
                 ))}
               </div>
             </div>
-            <p className="bg-ink/80 px-3 py-2 font-mono text-[12px] text-dim" aria-live="polite">
+            <p className="bg-ink/80 px-3 py-2 font-mono text-[12px] text-dim">
               public bit = <span className={bit ? "text-coral" : "text-tide"}>{bit}</span> · {LABEL[step]}
             </p>
           </div>
@@ -130,6 +134,7 @@ export function BitHero() {
                 key={l.key}
                 role="tab"
                 aria-selected={i === step}
+                aria-label={`Step ${l.n}: ${l.title}`}
                 onClick={() => {
                   setAuto(false);
                   setStep(i);
@@ -137,8 +142,8 @@ export function BitHero() {
                 className={`relative border-r border-crease px-2 py-3 text-left last:border-r-0 md:px-4 ${i === step ? "bg-leaf" : "hover:bg-leaf/60"}`}
               >
                 <span className={`absolute inset-x-0 top-0 h-0.5 ${i === step ? (BITS[i] ? "bg-coral" : "bg-peach") : "bg-transparent"}`} />
-                <span className="block font-mono text-[13px] text-dim md:text-[10px]">0{l.n}</span>
-                <span className="font-display hidden truncate text-sm font-bold uppercase md:block">{l.title}</span>
+                <span className="block font-mono text-[13px] text-dim lg:text-[10px]">0{l.n}</span>
+                <span className="font-display hidden truncate text-sm font-bold uppercase lg:block">{l.title}</span>
               </button>
             ))}
           </div>

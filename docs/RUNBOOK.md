@@ -9,7 +9,7 @@ forge build
 cd ops && node preflight.mjs mainnet
 ```
 
-The preflight reads [`deployments/bsc-mainnet.config.json`](../deployments/bsc-mainnet.config.json) and checks that Zama's ACL, coprocessor and KMS verifier have code on chain 56, that the Chainlink BNB/USD feed answers and is fresh, that both tokens have a valid wrapper in Zama's wrappers registry, that their decimals are within five places, and, once deployed, that the escrow's bytecode equals this repo's build. On 2026-12-20 it passes everything except the wrappers: Zama has not yet published a wrappers registry for BSC mainnet; it says confidential tokens launch there in 2027. Deploy only when the preflight prints `ready`:
+The preflight reads [`deployments/bsc-mainnet.config.json`](../deployments/bsc-mainnet.config.json) and checks that Zama's ACL, coprocessor and KMS verifier have code on chain 56, that the Chainlink BNB/USD feed answers and is fresh, that both tokens have a valid wrapper in Zama's wrappers registry, that their decimals are within five places, and, once deployed, that the escrow's bytecode equals this repo's build. On 2026-12-20 it passes everything except the two wrappers and the escrow, which do not exist there yet: Zama has not yet published a wrappers registry for BSC mainnet; it says confidential tokens launch there in 2027. Deploy when the escrow itself is the only item the preflight still marks "not yet":
 
 ```bash
 CONFIRM_MAINNET=true forge script script/DeployMainnet.s.sol --rpc-url https://bsc-dataseed.bnbchain.org --broadcast
@@ -19,7 +19,7 @@ The same preflight against testnet (`node preflight.mjs testnet`) passes, with o
 
 ## The keeper
 
-[`ops/keeper.mjs`](../ops/keeper.mjs) runs with the lender's key, checks each of the lender's agreements every ten minutes within the budget of six checks an hour, publishes only when the status must move, liquidates after the cure window and settles answers left waiting. Units for systemd are in [`ops/systemd/`](../ops/systemd): the keeper restarts itself after a crash, writes a heartbeat after every round, and a timer runs [`ops/keeper-health.mjs`](../ops/keeper-health.mjs) every five minutes. Both send an alert to `ALERT_WEBHOOK_URL` (any endpoint that accepts `{"text": ...}`, such as a Slack or Discord webhook) when a round fails or the heartbeat is older than ten minutes. On this server the keeper has run for the testnet lender since 2026-12-20.
+[`ops/keeper.mjs`](../ops/keeper.mjs) runs with the lender's key, checks each of the lender's agreements every fifteen minutes, keeping two of the six hourly checks for enforcement, publishes only when the status must move, liquidates after the cure window and settles answers left waiting. Units for systemd are in [`ops/systemd/`](../ops/systemd): the keeper restarts itself after a crash, writes a heartbeat after every round, and a timer runs [`ops/keeper-health.mjs`](../ops/keeper-health.mjs) every five minutes. Both send an alert to `ALERT_WEBHOOK_URL` (any endpoint that accepts `{"text": ...}`, such as a Slack or Discord webhook) when a round fails or the heartbeat is older than ten minutes. On this server the keeper has run for the testnet lender since 2026-12-20.
 
 | Symptom | What it means | What to do |
 |---|---|---|
@@ -30,7 +30,7 @@ The same preflight against testnet (`node preflight.mjs testnet`) passes, with o
 
 ## The price feed stops
 
-Every call that compares collateral with debt reads the feed and reverts with `StalePrice` once the answer is older than the agreement's `maxPriceAge` (at most one day): checks, draws, withdrawals and liquidation. Repaying, topping up and closing a repaid loan do not need a price and keep working.
+Every call that compares collateral with debt reads the feed and reverts with `StalePrice` once the answer is older than the agreement's `maxPriceAge` (at most one day): checks, draws, withdrawals and liquidation. The one exception is a call check after the due date, which is short without reading a price. Repaying, topping up and closing a repaid loan do not need a price and keep working.
 
 So a stalled feed freezes enforcement in both directions. A loan in a margin call cannot be liquidated, and a borrower who tops up cannot prove the cure. When the feed comes back, the first check decides on the current price: covered returns the loan to Active, short after the deadline makes it Liquidatable. A borrower worried about a stall should top up early; the top-up counts as soon as the feed is fresh again.
 
@@ -44,11 +44,11 @@ Requesting a check and publishing it are on-chain calls and keep working. Settli
 
 | Whose key | What the attacker can do | What it cannot do |
 |---|---|---|
-| Lender | Read the lender's agreements; spend the lender's checks; open new agreements; liquidate a loan that is already Liquidatable | Receive the seized collateral: the contract sends it to the lender address in the terms, which is still the victim's |
-| Borrower | Read the borrower's agreements and total borrowing; repay; withdraw collateral above the opening line to the borrower address; ask to close | Withdraw to another address or below the opening line |
+| Lender | Read the lender's agreements; spend the lender's checks; open new agreements; liquidate a loan that is already Liquidatable | Redirect a payout: the contract pays only the lender address in the terms. But whoever holds the key controls that address and can move tokens on from it |
+| Borrower | Read the borrower's agreements and total borrowing; repay; withdraw collateral above the opening line to the borrower address; ask to close | Withdraw below the opening line, or have the contract pay any address but the borrower's. Tokens that arrive there can be moved on with the same key |
 | Auditor | Read what was shared until the mandate ends | Check, publish or move funds |
 
-A leaked key cannot be rotated inside an existing agreement: close it and open a new one from a fresh address. Access already granted on the Zama ACL cannot be revoked (PRIVACY.md, threat 9).
+A leaked key cannot be rotated inside an existing agreement: empty the address, close the agreement and open a new one from a fresh address. Access already granted on the Zama ACL cannot be revoked (PRIVACY.md, threat 9).
 
 ## Zama upgrades its contracts
 

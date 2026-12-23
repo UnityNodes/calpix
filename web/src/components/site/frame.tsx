@@ -16,7 +16,7 @@ const BUYERS = [
   },
   {
     who: "Custodians and auditors",
-    what: "Hold or review pledged collateral with read access the borrower granted, and gets no new values after the date both sides agreed.",
+    what: "Hold or review pledged collateral with read access the borrower granted, and get no new values after the date both sides agreed.",
   },
 ];
 

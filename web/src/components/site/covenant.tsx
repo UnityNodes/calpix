@@ -15,8 +15,8 @@ export function Covenant() {
           </h2>
           <p className="max-w-[52ch] text-paper/70">
             A lender can cap everything the borrower owes in Calpix, to all
-            lenders together. It learns whether the cap holds and nothing else:
-            not who the other lender is, not how much. No custodian can run this
+            lenders together. It learns one bit, whether the total is over the cap, and never
+            how much anyone else lent. No custodian can run this
             check, because no custodian sees every lender&apos;s loan. Run on
             BSC testnet, {COVENANT.date}, agreements{" "}
             {COVENANT.agreements.map((id, i) => (

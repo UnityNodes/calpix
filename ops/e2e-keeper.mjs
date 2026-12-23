@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { Contract } from "ethers";
-import { GAS, NO_CAP, acceptTerms, auditor, borrower, cwbnbAddr, deployments, encrypt, escrow, lender, log, send, status } from "./lib.mjs";
+import { GAS, NO_CAP, acceptTerms, auditor, borrower, cwbnbAddr, deployments, encrypt, escrow, escrowAddr, lender, log, send, status, userDecrypt } from "./lib.mjs";
 
 const CURE_SECONDS = 120;
 const feed = new Contract(deployments.DemoPriceFeed, ["function set(int256)"], lender);
@@ -51,6 +51,9 @@ const col = await encrypt(borrower, [30_000n]);
 await send("postCollateral", escrow(borrower).postCollateral(id, col.handles[0], col.proof, GAS));
 await send("draw", escrow(borrower).draw(id, GAS));
 await expect(id, "Active");
+const [drawn] = await userDecrypt(borrower, [{ handle: await escrow(borrower).debtOf(id), contractAddress: escrowAddr }]);
+if (drawn === 0n) throw new Error("the draw paid nothing: the borrower lacks collateral or the lender lacks cUSDC, fund the test wallets");
+log(`debt after the draw, read by the borrower: ${drawn}`);
 
 keeper(id);
 await expect(id, "Active");

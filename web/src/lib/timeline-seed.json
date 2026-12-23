@@ -1,6 +1,6 @@
 {
  "escrow": "0x78Cc260a0376A983c69BA6Eb30208c226ad7f699",
- "scannedTo": 149592550,
+ "scannedTo": 150183699,
  "entries": {
   "1": [
    {
@@ -22,7 +22,7 @@
     "time": 1797768357,
     "tx": "0xab2e87a561b1e2bcd0a81835d760605577265755255ca5a9c1e17b65ba20b263",
     "event": "AuditorSet",
-    "says": "The auditor was set or removed."
+    "says": "Borrower accepted the auditor, who can read from now on."
    },
    {
     "block": 149573917,
@@ -50,7 +50,7 @@
     "time": 1797768398,
     "tx": "0xb5954954c3b25ef497eddf7d92411cdb070f8935f7510d18761855224224ff2f",
     "event": "CheckSealed",
-    "says": "A call check was computed. Its answer is readable by the two parties only."
+    "says": "A call check was computed. Its answer is readable only by the parties and their auditor."
    },
    {
     "block": 149574067,
@@ -72,6 +72,20 @@
     "tx": "0x3f30037fb05b4055f9728a96043729655f65dc3ff5175bd9c3191c28b1272d31",
     "event": "CheckSettled",
     "says": "Zama's KMS signed the bit: yes. Status is now Closed."
+   },
+   {
+    "block": 150182461,
+    "time": 1798042723,
+    "tx": "0x8ab24b528c3d1ff5f030b8a076f0d50a4a727217238920e0b629224531e24d32",
+    "event": "AuditorProposed",
+    "says": "Lender proposed an auditor."
+   },
+   {
+    "block": 150182473,
+    "time": 1798042729,
+    "tx": "0x8690a40f5cbd87a737414a081cf79ecad9e62d912a4b71c1919ae437accc6fff",
+    "event": "AuditorSet",
+    "says": "Borrower accepted the auditor, who can read from now on."
    }
   ],
   "2": [
@@ -94,7 +108,7 @@
     "time": 1797768478,
     "tx": "0x02f8bef9764097581aa74af342d47d718ec8aedae1c1cdd4d7ab8c54ccfa10cd",
     "event": "AuditorSet",
-    "says": "The auditor was set or removed."
+    "says": "Borrower accepted the auditor, who can read from now on."
    },
    {
     "block": 149574187,
@@ -122,14 +136,14 @@
     "time": 1797768508,
     "tx": "0x500cd861da64efe46fd364ac54b5c786a867d8cd2827d4c49e7ad5ac48665c88",
     "event": "CheckSealed",
-    "says": "A call check was computed. Its answer is readable by the two parties only."
+    "says": "A call check was computed. Its answer is readable only by the parties and their auditor."
    },
    {
     "block": 149574306,
     "time": 1797768532,
     "tx": "0x5ff8f105b0a0fdeea63d05e8395dcd56b74cec479477ace255efdf62df05d36c",
     "event": "CheckSealed",
-    "says": "A call check was computed. Its answer is readable by the two parties only."
+    "says": "A call check was computed. Its answer is readable only by the parties and their auditor."
    },
    {
     "block": 149574348,
@@ -171,7 +185,7 @@
     "time": 1797768594,
     "tx": "0x70156deb76d694975ef960a05eee97fd4c2431da773091209e4bfc283b8217f1",
     "event": "CheckSealed",
-    "says": "A call check was computed. Its answer is readable by the two parties only."
+    "says": "A call check was computed. Its answer is readable only by the parties and their auditor."
    },
    {
     "block": 149574466,
@@ -192,7 +206,7 @@
     "time": 1797768623,
     "tx": "0xcbf6ba1c24c908fc69956859cfe69de193fa9e410a37bb391a281a27692ea119",
     "event": "CheckSealed",
-    "says": "A call check was computed. Its answer is readable by the two parties only."
+    "says": "A call check was computed. Its answer is readable only by the parties and their auditor."
    },
    {
     "block": 149574535,
@@ -213,7 +227,7 @@
     "time": 1797768779,
     "tx": "0x4bd01e274a3bed2ac9c406a85305bda5d61f530298b955829a5af3ecb1aa43ff",
     "event": "CheckSealed",
-    "says": "A call check was computed. Its answer is readable by the two parties only."
+    "says": "A call check was computed. Its answer is readable only by the parties and their auditor."
    },
    {
     "block": 149574887,
@@ -255,7 +269,7 @@
     "time": 1797776248,
     "tx": "0xb8efa94fae2ab8db546cea1c308bcef336f0a89cc6e46bd58539b810a19941d5",
     "event": "AuditorSet",
-    "says": "The auditor was set or removed."
+    "says": "Borrower accepted the auditor, who can read from now on."
    }
   ],
   "3": [
@@ -292,14 +306,14 @@
     "time": 1797768943,
     "tx": "0xf73f133bacce2a2777618665534152ad627c146b6dfb19f1b24b12ae5edd835e",
     "event": "CheckSealed",
-    "says": "A call check was computed. Its answer is readable by the two parties only."
+    "says": "A call check was computed. Its answer is readable only by the parties and their auditor."
    },
    {
     "block": 149575383,
     "time": 1797769018,
     "tx": "0xfc73e0691251aacad7c787c975d67db0ca1df5f5b274dfe4a6e820620bbe1d9b",
     "event": "CheckSealed",
-    "says": "A call check was computed. Its answer is readable by the two parties only."
+    "says": "A call check was computed. Its answer is readable only by the parties and their auditor."
    },
    {
     "block": 149575412,
@@ -320,7 +334,7 @@
     "time": 1797769124,
     "tx": "0x41079052f85d0ee938f08cb153ff517068bf6056c5c54372b42847e255f0bfb1",
     "event": "CheckSealed",
-    "says": "A call check was computed. Its answer is readable by the two parties only."
+    "says": "A call check was computed. Its answer is readable only by the parties and their auditor."
    },
    {
     "block": 149575647,
@@ -369,7 +383,7 @@
     "time": 1797776259,
     "tx": "0xf84c50ca57694e1708faeb435f1ca56a1f94c3c6c12c3457a795bd58eb90794c",
     "event": "AuditorSet",
-    "says": "The auditor was set or removed."
+    "says": "Borrower accepted the auditor, who can read from now on."
    }
   ],
   "4": [
@@ -428,6 +442,20 @@
     "tx": "0x0cae5d3f83d6d599fe3b4ce3dc982ca4d58f4c5cfdde33ecd2fa1b4b51287c8d",
     "event": "CheckSettled",
     "says": "Zama's KMS signed the bit: yes. Status is now Closed."
+   },
+   {
+    "block": 150182486,
+    "time": 1798042735,
+    "tx": "0xc08f9f1530d81e474f9fb207f1dcecbd38c2c6b7386460d3aaaa4bea4da4616e",
+    "event": "AuditorProposed",
+    "says": "Lender proposed an auditor."
+   },
+   {
+    "block": 150182497,
+    "time": 1798042740,
+    "tx": "0xfeffd4af8ebb09e15f0dc7c23cfd5573cc8b770548354c80b82c55ca19b9a144",
+    "event": "AuditorSet",
+    "says": "Borrower accepted the auditor, who can read from now on."
    }
   ],
   "5": [
@@ -472,6 +500,20 @@
     "tx": "0xdb9abb258b62bfcedffa78dd02bfa825484ebbadd0ca82f99576744a5f2ed385",
     "event": "CheckSettled",
     "says": "Zama's KMS signed the bit: yes. Status is now Closed."
+   },
+   {
+    "block": 150182510,
+    "time": 1798042745,
+    "tx": "0xe4e2e57908ce4d05d692bf50585980cec0e280f9b4a1081d6a3e053e966f5009",
+    "event": "AuditorProposed",
+    "says": "Lender proposed an auditor."
+   },
+   {
+    "block": 150182522,
+    "time": 1798042751,
+    "tx": "0x025d309c4ec5fd37e13784270fc762ad6b22e8f6219d54a190380164930416ac",
+    "event": "AuditorSet",
+    "says": "Borrower accepted the auditor, who can read from now on."
    }
   ],
   "6": [
@@ -494,7 +536,7 @@
     "time": 1797769262,
     "tx": "0xe6f81d84ae55be07bed116afd8e3696bf3969e7a604d83b4f70e55ca9c4bc8af",
     "event": "AuditorSet",
-    "says": "The auditor was set or removed."
+    "says": "Borrower accepted the auditor, who can read from now on."
    },
    {
     "block": 149575924,
@@ -522,14 +564,14 @@
     "time": 1797769294,
     "tx": "0xd24ab7de1962e3c419fea31e34035ab78e4b4b86a8db855ff8ac1854b50ad230",
     "event": "CheckSealed",
-    "says": "A call check was computed. Its answer is readable by the two parties only."
+    "says": "A call check was computed. Its answer is readable only by the parties and their auditor."
    },
    {
     "block": 149576042,
     "time": 1797769316,
     "tx": "0x1af07789b135db08114c6889f17df7da561deacb15876c506991f3bb30f4c5a8",
     "event": "CheckSealed",
-    "says": "A call check was computed. Its answer is readable by the two parties only."
+    "says": "A call check was computed. Its answer is readable only by the parties and their auditor."
    },
    {
     "block": 149576070,
@@ -550,7 +592,7 @@
     "time": 1797769476,
     "tx": "0xd4237819c4cdeeb7ca0da9e40d5cdff3cc0e15a4a9cdda19e5852caf6d0a39e2",
     "event": "CheckSealed",
-    "says": "A call check was computed. Its answer is readable by the two parties only."
+    "says": "A call check was computed. Its answer is readable only by the parties and their auditor."
    },
    {
     "block": 149576421,
@@ -579,6 +621,20 @@
     "tx": "0x3a8c7be97c4244a5beff28894c55f6e59568f412e1533075f0d2ae55ac2dd680",
     "event": "CheckSettled",
     "says": "Zama's KMS signed the bit: yes. Status is now Liquidated."
+   },
+   {
+    "block": 150182536,
+    "time": 1798042757,
+    "tx": "0xc0935dbc58d599d8b410b8d13b39cde100bac04964fd7f312700a073d3d6138a",
+    "event": "AuditorProposed",
+    "says": "Lender proposed an auditor."
+   },
+   {
+    "block": 150182547,
+    "time": 1798042762,
+    "tx": "0x0881f6e4d221a7cd135905cc34c7ad4d8d7fe2a657e0e0a70aecac900778f583",
+    "event": "AuditorSet",
+    "says": "Borrower accepted the auditor, who can read from now on."
    }
   ],
   "7": [
@@ -615,14 +671,14 @@
     "time": 1797769827,
     "tx": "0x74954660ea4b1f544b34f29b0b880b8cee87bd31b14f2c6801ac03059454303c",
     "event": "CheckSealed",
-    "says": "A call check was computed. Its answer is readable by the two parties only."
+    "says": "A call check was computed. Its answer is readable only by the parties and their auditor."
    },
    {
     "block": 149577365,
     "time": 1797769912,
     "tx": "0x5580ecfee5f9fad76298c663bb234a3b025ac09822140a80d3d34b42a2b6c6a6",
     "event": "CheckSealed",
-    "says": "A call check was computed. Its answer is readable by the two parties only."
+    "says": "A call check was computed. Its answer is readable only by the parties and their auditor."
    },
    {
     "block": 149577391,
@@ -643,7 +699,7 @@
     "time": 1797769949,
     "tx": "0xdef7d055ebb1a56e840e97279a06bb17798fcbb1bf820ad1a010f422bb7c2c83",
     "event": "CheckSealed",
-    "says": "A call check was computed. Its answer is readable by the two parties only."
+    "says": "A call check was computed. Its answer is readable only by the parties and their auditor."
    },
    {
     "block": 149577469,
@@ -679,6 +735,20 @@
     "tx": "0x655eedcb73e5aaa3f3b933dbba7857c45864c314ea81f7c4d38da8a6f87dfd64",
     "event": "CheckSettled",
     "says": "Zama's KMS signed the bit: yes. Status is now Closed."
+   },
+   {
+    "block": 150182559,
+    "time": 1798042768,
+    "tx": "0x90cb959e93cb87a2e9ddee35938a92a1b26051c6fc9d9a727f727175aea68815",
+    "event": "AuditorProposed",
+    "says": "Lender proposed an auditor."
+   },
+   {
+    "block": 150182572,
+    "time": 1798042773,
+    "tx": "0x9588b90aa336398f0b81f37fa8c5b3460e18fe85a6cf14b1be407c415c2267c7",
+    "event": "AuditorSet",
+    "says": "Borrower accepted the auditor, who can read from now on."
    }
   ],
   "8": [
@@ -737,6 +807,220 @@
     "tx": "0xf61f895ee2602caad773e244efb247448e805fad1fa2fc3c0ae1a40932ea4447",
     "event": "CheckSettled",
     "says": "Zama's KMS signed the bit: yes. Status is now Closed."
+   },
+   {
+    "block": 150182584,
+    "time": 1798042779,
+    "tx": "0x9e78252b21e318cae436b6aa2c041a019d788f923ded99e1d7349fc519f6cfad",
+    "event": "AuditorProposed",
+    "says": "Lender proposed an auditor."
+   },
+   {
+    "block": 150182596,
+    "time": 1798042784,
+    "tx": "0xf0f0e0430f1ae3e8290e154ab635b939f1ea891928ee0af0d162fe162d9b537f",
+    "event": "AuditorSet",
+    "says": "Borrower accepted the auditor, who can read from now on."
+   }
+  ],
+  "9": [
+   {
+    "block": 150181194,
+    "time": 1798042153,
+    "tx": "0x59ea110cf01f8b4e376229ca7d0aed666ff4c742d72c06ba380c4e1dc9ea3d8b",
+    "event": "Opened",
+    "says": "Agreement opened. Parties and tokens are public; principal, fee and the three lines are ciphertexts."
+   },
+   {
+    "block": 150181194,
+    "time": 1798042153,
+    "tx": "0x59ea110cf01f8b4e376229ca7d0aed666ff4c742d72c06ba380c4e1dc9ea3d8b",
+    "event": "AuditorProposed",
+    "says": "Lender proposed an auditor."
+   },
+   {
+    "block": 150181207,
+    "time": 1798042158,
+    "tx": "0x16d0284c0daccc3f25f9e7a649d8420391541ea2054fb35cf2e06714d5bd9e28",
+    "event": "AuditorSet",
+    "says": "Borrower accepted the auditor, who can read from now on."
+   },
+   {
+    "block": 150181207,
+    "time": 1798042158,
+    "tx": "0x16d0284c0daccc3f25f9e7a649d8420391541ea2054fb35cf2e06714d5bd9e28",
+    "event": "Accepted",
+    "says": "Borrower accepted a hash of the exact terms."
+   },
+   {
+    "block": 150181250,
+    "time": 1798042178,
+    "tx": "0xa99d2a98604aae88d357c433c142779a55043b568c0598955b0bd0b2a8ed989d",
+    "event": "CollateralPosted",
+    "says": "Collateral posted. The amount is a ciphertext."
+   },
+   {
+    "block": 150181262,
+    "time": 1798042183,
+    "tx": "0x3b8e273bc4c679b9594ce9fcd10f2ee486efc23c98a60468cbc34e0e6876a7ce",
+    "event": "Drawn",
+    "says": "Draw executed. Whether it paid the principal or zero is not visible."
+   },
+   {
+    "block": 150181282,
+    "time": 1798042192,
+    "tx": "0x8b6fdd8b5e92f8dc12150166ad65d4434f3ae7f1f0753e7020ebbfe5b5421c2e",
+    "event": "CheckSealed",
+    "says": "A call check was computed. Its answer is readable only by the parties and their auditor."
+   },
+   {
+    "block": 150181330,
+    "time": 1798042214,
+    "tx": "0xf72c517643a34d8bc5fef7a5196000eb565fb8acafd029c1e3b486f7a167f23d",
+    "event": "CheckSealed",
+    "says": "A call check was computed. Its answer is readable only by the parties and their auditor."
+   },
+   {
+    "block": 150181375,
+    "time": 1798042234,
+    "tx": "0x99f1cb1d93926562cdb8e2f6281822a93299aa28d9543cd2818d06afa2ce1192",
+    "event": "CheckSealed",
+    "says": "A call check was computed. Its answer is readable only by the parties and their auditor."
+   },
+   {
+    "block": 150181626,
+    "time": 1798042347,
+    "tx": "0x6963d87b6149e6e368c9a1691948d72f27931ab3843c45b781e209f04105b455",
+    "event": "CheckRequested",
+    "says": "Borrower asked to close. The bit 'debt is zero' is published."
+   },
+   {
+    "block": 150181644,
+    "time": 1798042355,
+    "tx": "0xdce94c6f21ea3991bb479a3af6b74c12e055ac5f7a77d6d3fd2c7f7f1afa9dc1",
+    "event": "CheckSettled",
+    "says": "Zama's KMS signed the bit: yes. Status is now Closed."
+   }
+  ],
+  "10": [
+   {
+    "block": 150181771,
+    "time": 1798042413,
+    "tx": "0x25b839b7dcac89195d38b7b8636dbeb7b638544ee1d47fece74ed88f1b6714bd",
+    "event": "Opened",
+    "says": "Agreement opened. Parties and tokens are public; principal, fee and the three lines are ciphertexts."
+   },
+   {
+    "block": 150181771,
+    "time": 1798042413,
+    "tx": "0x25b839b7dcac89195d38b7b8636dbeb7b638544ee1d47fece74ed88f1b6714bd",
+    "event": "AuditorProposed",
+    "says": "Lender proposed an auditor."
+   },
+   {
+    "block": 150181784,
+    "time": 1798042418,
+    "tx": "0xaefffdeae60447199509f3e7eec9974396233af7bafac95befebea41ead149c5",
+    "event": "AuditorSet",
+    "says": "Borrower accepted the auditor, who can read from now on."
+   },
+   {
+    "block": 150181784,
+    "time": 1798042418,
+    "tx": "0xaefffdeae60447199509f3e7eec9974396233af7bafac95befebea41ead149c5",
+    "event": "Accepted",
+    "says": "Borrower accepted a hash of the exact terms."
+   },
+   {
+    "block": 150181840,
+    "time": 1798042444,
+    "tx": "0x7eec1c217c9c0b476dde282b3f1bbda05674506eb589399cf7c3e4ca2d8d9d17",
+    "event": "CollateralPosted",
+    "says": "Collateral posted. The amount is a ciphertext."
+   },
+   {
+    "block": 150181852,
+    "time": 1798042449,
+    "tx": "0xa98fc20e2cddc310ea7cd4213bf014c23f6e93ac44a5a809606e483232b33da5",
+    "event": "Drawn",
+    "says": "Draw executed. Whether it paid the principal or zero is not visible."
+   },
+   {
+    "block": 150181891,
+    "time": 1798042467,
+    "tx": "0xfa985c2a4d1f762f6800d51262bd9a256e2fce8c3b4d11bee67ed450a1c6cb98",
+    "event": "CheckSealed",
+    "says": "A call check was computed. Its answer is readable only by the parties and their auditor."
+   },
+   {
+    "block": 150181939,
+    "time": 1798042488,
+    "tx": "0x57338c32d9ed731e330f09bcac7def9d8ce8f6dfc9b22f311c8a920863dd4b7a",
+    "event": "CheckSealed",
+    "says": "A call check was computed. Its answer is readable only by the parties and their auditor."
+   },
+   {
+    "block": 150181968,
+    "time": 1798042501,
+    "tx": "0xeba1240c9c57c7d8aa0accfd0ba1e5f119a27736a996ba1909c3124cbfbc6a5d",
+    "event": "CheckRequested",
+    "says": "A party published the call bit, because the status has to move."
+   },
+   {
+    "block": 150181985,
+    "time": 1798042509,
+    "tx": "0x7c6b5e37322a57fef2ae3ade637a228de09ecdbb0cd2c49062f342e2147854a2",
+    "event": "CheckSettled",
+    "says": "Zama's KMS signed the bit: yes. Status is now MarginCall."
+   },
+   {
+    "block": 150182296,
+    "time": 1798042649,
+    "tx": "0x0fbf3dcb41a3b97b9057d8e839a1507cc22b1676f1bb66aad66dcaa1a173eba0",
+    "event": "CheckSealed",
+    "says": "A call check was computed. Its answer is readable only by the parties and their auditor."
+   },
+   {
+    "block": 150182324,
+    "time": 1798042662,
+    "tx": "0x0a1735f0973e2440cb8733b572ab6df2dc049417717c5c75bf3715b30a36ea0b",
+    "event": "CheckRequested",
+    "says": "A party published the call bit, because the status has to move."
+   },
+   {
+    "block": 150182342,
+    "time": 1798042670,
+    "tx": "0x821474280d4a395c6595f23aa6a4b5f7112bc59c190c603e83df15c96b1c32ba",
+    "event": "CheckSettled",
+    "says": "Zama's KMS signed the bit: yes. Status is now Liquidatable."
+   },
+   {
+    "block": 150182363,
+    "time": 1798042679,
+    "tx": "0x0d7de10437e5b49b270f55561967396fcb9a6feaf992849a4b624093fe86c0a5",
+    "event": "CheckRequested",
+    "says": "Lender started the seizure. The bit 'still short' is published."
+   },
+   {
+    "block": 150182400,
+    "time": 1798042696,
+    "tx": "0x918a74fbb69ccafce346bcadf5549565e6718fe076ea171039198e40dd825bc1",
+    "event": "CheckSettled",
+    "says": "Zama's KMS signed the bit: yes. Status is now Liquidated."
+   },
+   {
+    "block": 150182609,
+    "time": 1798042790,
+    "tx": "0xf56d80bd8b4c1ad037bf2f1964b18291ad2241b7dea06859f8d90aced2a51841",
+    "event": "AuditorProposed",
+    "says": "Lender proposed an auditor."
+   },
+   {
+    "block": 150182621,
+    "time": 1798042795,
+    "tx": "0xed699f5417aa781fc56de01b5964754ba73631eef6f547c31c67b9545ba101d3",
+    "event": "AuditorSet",
+    "says": "Borrower accepted the auditor, who can read from now on."
    }
   ]
  }

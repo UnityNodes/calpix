@@ -1,5 +1,7 @@
 [Unit]
 Description=Alert if the Calpix keeper has gone quiet
+After=network-online.target
+Wants=network-online.target
 
 [Service]
 Type=oneshot
@@ -9,3 +11,13 @@ EnvironmentFile=/root/calpix/.env
 Environment=KEEPER_HEARTBEAT=/var/lib/calpix-keeper/heartbeat.json
 Environment=KEEPER_MAX_SILENCE=600
 ExecStart=/usr/bin/env node keeper-health.mjs
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+UMask=0077

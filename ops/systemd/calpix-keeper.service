@@ -9,8 +9,18 @@ WorkingDirectory=/root/calpix/ops
 EnvironmentFile=/root/calpix/.env
 Environment=KEEPER_HEARTBEAT=/var/lib/calpix-keeper/heartbeat.json
 StateDirectory=calpix-keeper
-ExecStart=/usr/bin/env node keeper.mjs --every 600 --poll 60
+ExecStart=/usr/bin/env node keeper.mjs --every 900 --poll 60
 Restart=always
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+UMask=0077
 RestartSec=30
 
 [Install]

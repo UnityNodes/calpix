@@ -1,0 +1,58 @@
+`createInstance` is deprecated. Use the `@zama-fhe/sdk` package instead.
+16:13:11 demo price → $600          0x286f6d05a1028b53d120e4ee29db260c41c3882ec4aa2a37fb93bf7efc5d3ecc gas 37862
+16:13:37 open (demo feed, 120 s cure) 0x25b839b7dcac89195d38b7b8636dbeb7b638544ee1d47fece74ed88f1b6714bd gas 1518963
+16:13:37 agreement #10: $10 against 0.03 cWBNB; from here on nobody presses a button, the keeper acts for the lender
+16:13:42 accept (bound to terms hash) 0xaefffdeae60447199509f3e7eec9974396233af7bafac95befebea41ead149c5 gas 325974
+16:14:08 postCollateral             0x7eec1c217c9c0b476dde282b3f1bbda05674506eb589399cf7c3e4ca2d8d9d17 gas 736337
+16:14:13 draw                       0xa98fc20e2cddc310ea7cd4213bf014c23f6e93ac44a5a809606e483232b33da5 gas 966896
+16:14:13 status Active
+16:14:22 debt after the draw, read by the borrower: 10100000
+16:14:22 --- keeper round for #10 ---
+`createInstance` is deprecated. Use the `@zama-fhe/sdk` package instead.
+    keeper | 16:14:25 keeper for lender 0x750a2A101026e9329C8fe77d3c7752F9B4555ec5, every 0 s per agreement, agreement #10 only
+    keeper | 16:14:25 1 open agreement(s) of this lender
+    keeper | 16:14:25 #10: Active, routine sealed check
+    keeper | 16:14:31 requestCheck(Call)         0xfa985c2a4d1f762f6800d51262bd9a256e2fce8c3b4d11bee67ed450a1c6cb98 gas 467019
+    keeper | 16:14:38 sealed bit = false, read by 0x750a2A only (6742 ms)
+    keeper | 16:14:38 nothing to act on, the bit stays sealed and status stays Active
+    keeper | 16:14:38 #10: status Active
+    keeper | 16:14:39 status Active
+16:14:44 demo price → $470          0x33b16e5dc89df97d7adc5e76cfd113fc9b49013b8f61487895d1638d47727eb4 gas 37862
+16:14:44 --- keeper round for #10 ---
+`createInstance` is deprecated. Use the `@zama-fhe/sdk` package instead.
+    keeper | 16:14:47 keeper for lender 0x750a2A101026e9329C8fe77d3c7752F9B4555ec5, every 0 s per agreement, agreement #10 only
+    keeper | 16:14:47 1 open agreement(s) of this lender
+    keeper | 16:14:47 #10: Active, routine sealed check
+    keeper | 16:14:52 requestCheck(Call)         0x57338c32d9ed731e330f09bcac7def9d8ce8f6dfc9b22f311c8a920863dd4b7a gas 415540
+    keeper | 16:14:59 sealed bit = true, read by 0x750a2A only (6676 ms)
+    keeper | 16:15:05 publish                    0xeba1240c9c57c7d8aa0accfd0ba1e5f119a27736a996ba1909c3124cbfbc6a5d gas 110155
+    keeper | 16:15:08 public bit = true (2334 ms via relayer)
+    keeper | 16:15:13 settle                     0x7c6b5e37322a57fef2ae3ade637a228de09ecdbb0cd2c49062f342e2147854a2 gas 382661
+    keeper | 16:15:13 #10: status MarginCall
+    keeper | 16:15:14 status MarginCall
+16:15:14 borrower does not top up; waiting 125 s for the cure window
+16:17:24 demo price → $470          0x70e2c2f6869be0f3246fffb456434c8b599fd50bd9e3d758ee5483401b9151ef gas 35062
+16:17:24 --- keeper round for #10 ---
+`createInstance` is deprecated. Use the `@zama-fhe/sdk` package instead.
+    keeper | 16:17:27 keeper for lender 0x750a2A101026e9329C8fe77d3c7752F9B4555ec5, every 0 s per agreement, agreement #10 only
+    keeper | 16:17:27 1 open agreement(s) of this lender
+    keeper | 16:17:28 #10: cure window closed, checking again
+    keeper | 16:17:33 requestCheck(Call)         0x0fbf3dcb41a3b97b9057d8e839a1507cc22b1676f1bb66aad66dcaa1a173eba0 gas 449669
+    keeper | 16:17:40 sealed bit = true, read by 0x750a2A only (6738 ms)
+    keeper | 16:17:46 publish                    0x0a1735f0973e2440cb8733b572ab6df2dc049417717c5c75bf3715b30a36ea0b gas 110155
+    keeper | 16:17:49 public bit = true (2349 ms via relayer)
+    keeper | 16:17:54 settle                     0x821474280d4a395c6595f23aa6a4b5f7112bc59c190c603e83df15c96b1c32ba gas 380409
+    keeper | 16:17:54 #10: status Liquidatable
+    keeper | 16:17:55 status Liquidatable
+16:17:55 --- keeper round for #10 ---
+`createInstance` is deprecated. Use the `@zama-fhe/sdk` package instead.
+    keeper | 16:17:58 keeper for lender 0x750a2A101026e9329C8fe77d3c7752F9B4555ec5, every 0 s per agreement, agreement #10 only
+    keeper | 16:17:58 1 open agreement(s) of this lender
+    keeper | 16:17:58 #10: Liquidatable, liquidating
+    keeper | 16:18:03 liquidate                  0x0d7de10437e5b49b270f55561967396fcb9a6feaf992849a4b624093fe86c0a5 gas 706518
+    keeper | 16:18:14 public bit = true (10736 ms via relayer)
+    keeper | 16:18:20 settle                     0x918a74fbb69ccafce346bcadf5549565e6718fe076ea171039198e40dd825bc1 gas 1336903
+    keeper | 16:18:20 #10: status Liquidated
+    keeper | 16:18:21 status Liquidated
+16:18:21 KEEPER E2E OK
+exit 0

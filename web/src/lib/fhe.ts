@@ -62,12 +62,19 @@ export async function unseal(wallet: WalletClient, items: Sealed[]) {
   const out = await sdkFor(wallet).decryption.decryptValues(
     items.map((i) => ({ encryptedValue: i.handle, contractAddress: i.contract })),
   );
-  return Object.fromEntries(items.map((i) => [i.handle, BigInt(out[i.handle] as bigint | boolean)]));
+  return Object.fromEntries(
+    items.map((i) => {
+      const value = out[i.handle];
+      if (value === undefined) throw new Error("Zama's relayer returned no value for one of the ciphertexts. Try again.");
+      return [i.handle, BigInt(value as bigint | boolean)];
+    }),
+  );
 }
 
 export async function revealBit(handle: `0x${string}`) {
   const sdk = [...sdks.values()][0] ?? sdkFor(injected(await firstAccount()));
   const res = await sdk.decryption.decryptPublicValues([handle]);
+  if (!(handle in res.clearValues)) throw new Error("Zama's relayer returned no value for the published bit. Try again.");
   return { result: Boolean(res.clearValues[handle]), proof: res.decryptionProof as `0x${string}` };
 }
 

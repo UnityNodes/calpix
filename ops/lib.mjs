@@ -7,9 +7,21 @@ export const RPC = process.env.BSC_SEND_RPC ?? "https://data-seed-prebsc-1-s1.bn
 export const GAS = { gasPrice: parseUnits("0.2", "gwei") };
 
 export const provider = new JsonRpcProvider(RPC, 97);
+const walletFor = (name) => (process.env[name] ? new Wallet(process.env[name], provider) : null);
 export const lender = new Wallet(process.env.DEPLOYER_PRIVATE_KEY, provider);
-export const borrower = new Wallet(process.env.BORROWER_PRIVATE_KEY, provider);
-export const auditor = new Wallet(process.env.AUDITOR_PRIVATE_KEY, provider);
+export const borrower = walletFor("BORROWER_PRIVATE_KEY");
+export const auditor = walletFor("AUDITOR_PRIVATE_KEY");
+
+export const TX_WAIT_MS = 180_000;
+export const RELAYER_WAIT_MS = 120_000;
+
+export function within(promise, ms, label) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} did not answer in ${ms / 1000} s`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
 
 export const STATUS = ["None", "Open", "Active", "MarginCall", "Liquidatable", "Liquidated", "Closed"];
 export const CHECK = { Call: 1, Liquidation: 2, Close: 3 };
@@ -34,6 +46,7 @@ export const escrowAbi = [
   "function agreementCount() view returns (uint256)",
   "function termsOf(uint256) view returns ((address lender,address borrower,address collateralToken,address debtToken,address priceFeed,uint32 cureWindow,uint32 term,uint32 maxPriceAge,uint16 penaltyBps,uint64 collateralScale,uint64 debtScale))",
   "function pendingOf(uint256) view returns (uint8,uint64,uint64)",
+  "function checksLeft(uint256,address) view returns (uint256 left,uint64 resetsAt)",
   "function proposeAuditor(uint256,address,uint64)",
   "function acceptAuditor(uint256,address,uint64)",
   "function auditorOf(uint256) view returns ((address account,uint64 until,address proposed,uint64 proposedUntil))",
@@ -77,7 +90,8 @@ export const log = (...a) => console.log(new Date().toISOString().slice(11, 19),
 
 export async function send(label, txPromise) {
   const tx = await txPromise;
-  const r = await tx.wait();
+  const r = await tx.wait(1, TX_WAIT_MS);
+  if (!r) throw new Error(`${label} was not mined in ${TX_WAIT_MS / 1000} s, ${tx.hash}`);
   if (r.status !== 1) throw new Error(`${label} failed ${tx.hash}`);
   log(label.padEnd(26), tx.hash, `gas ${r.gasUsed}`);
   return r;
@@ -100,14 +114,19 @@ export async function userDecrypt(user, items) {
     { UserDecryptRequestVerification: eip.types.UserDecryptRequestVerification },
     eip.message,
   );
-  const res = await fhe.userDecrypt(items, kp.privateKey, kp.publicKey, sig.replace("0x", ""), contracts, user.address, start, 1);
+  const res = await within(
+    fhe.userDecrypt(items, kp.privateKey, kp.publicKey, sig.replace("0x", ""), contracts, user.address, start, 1),
+    RELAYER_WAIT_MS,
+    "Zama relayer (private read)",
+  );
   return items.map((i) => BigInt(res[i.handle]));
 }
 
 export async function settlePending(caller, id) {
   const handle = await escrow(caller).pendingResult(id);
   const t0 = Date.now();
-  const res = await fhe.publicDecrypt([handle]);
+  const res = await within(fhe.publicDecrypt([handle]), RELAYER_WAIT_MS, "Zama relayer (public decryption)");
+  if (!(handle in res.clearValues)) throw new Error(`the relayer returned no value for ${handle}`);
   const result = Boolean(res.clearValues[handle]);
   log(`public bit = ${result} (${Date.now() - t0} ms via relayer)`);
   await send("settle", escrow(caller).settle(id, result, res.decryptionProof, GAS));
@@ -117,7 +136,7 @@ export async function settlePending(caller, id) {
 export async function settleClose(caller, id) {
   const [, handle] = await escrow(caller).closingOf(id);
   const t0 = Date.now();
-  const res = await fhe.publicDecrypt([handle]);
+  const res = await within(fhe.publicDecrypt([handle]), RELAYER_WAIT_MS, "Zama relayer (public decryption)");
   const repaid = Boolean(res.clearValues[handle]);
   log(`public bit = ${repaid} (${Date.now() - t0} ms via relayer)`);
   await send("settleClose", escrow(caller).settleClose(id, repaid, res.decryptionProof, GAS));

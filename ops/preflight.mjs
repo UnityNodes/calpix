@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { Contract, JsonRpcProvider, keccak256 } from "ethers";
 
 const root = new URL("..", import.meta.url).pathname;
-const network = process.argv[2] ?? "testnet";
+const strict = process.argv.includes("--strict");
+const network = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? "testnet";
 const config = JSON.parse(readFileSync(`${root}deployments/bsc-${network}.config.json`, "utf8"));
 const provider = new JsonRpcProvider(config.rpc, config.chainId, { staticNetwork: true });
 
@@ -75,6 +76,11 @@ async function checkTokens() {
   record(gap <= 5 ? "pass" : "fail", "token decimals within the escrow's range", `collateral ${c}, debt ${d}, gap ${gap} (at most 5)`);
 }
 
+async function checkChain() {
+  const served = Number(await provider.send("eth_chainId", []));
+  record(served === config.chainId ? "pass" : "fail", "RPC serves the configured chain", `${config.rpc} answers chain ${served}, config says ${config.chainId}`);
+}
+
 async function checkEscrow() {
   if (!config.escrow) {
     record("not yet", "CalpixEscrow deployed", "not deployed on this chain");
@@ -86,7 +92,7 @@ async function checkEscrow() {
   record(same ? "pass" : "fail", "CalpixEscrow bytecode matches this repo", `${config.escrow}${same ? "" : " differs from out/CalpixEscrow.sol (run forge build at this commit)"}`);
 }
 
-for (const step of [checkZama, checkFeed, checkTokens, checkEscrow]) {
+for (const step of [checkChain, checkZama, checkFeed, checkTokens, checkEscrow]) {
   try {
     await step();
   } catch (e) {
@@ -99,4 +105,4 @@ for (const r of results) console.log(`${r.state.padEnd(8)} ${r.check}: ${r.detai
 const failed = results.filter((r) => r.state === "fail").length;
 const pending = results.filter((r) => r.state === "not yet").length;
 console.log(failed ? `${failed} check(s) failed` : pending ? `ready except ${pending} item(s) that do not exist on this chain yet` : "ready");
-process.exitCode = failed ? 1 : 0;
+process.exitCode = failed || (strict && pending) ? 1 : 0;

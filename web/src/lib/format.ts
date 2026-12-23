@@ -3,6 +3,12 @@ import { COLLATERAL_SCALE, UNITS } from "./config";
 const plain = new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 });
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 
+const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const MOMENT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "UTC" });
+
+export const day = (seconds: number) => DAY.format(new Date(seconds * 1000));
+export const moment = (seconds: number) => `${MOMENT.format(new Date(seconds * 1000))} UTC`;
+
 export function short(address: string) {
   return `${address.slice(0, 6)}…${address.slice(-4)}`;
 }

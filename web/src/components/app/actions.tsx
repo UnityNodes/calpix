@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { useReadContract, useWalletClient } from "wagmi";
-import { parseUnits } from "viem";
+import { parseUnits, zeroAddress } from "viem";
 import type { Agreement } from "@/lib/chain";
 import { CHECK, publicClient } from "@/lib/chain";
 import { ADDR } from "@/lib/config";
 import { escrowAbi } from "@/lib/escrow-abi";
 import { encrypt64, revealBit, unseal } from "@/lib/fhe";
+import { day, short } from "@/lib/format";
 import { useRunner } from "@/lib/hooks";
 import { Steps } from "./steps";
 
@@ -270,7 +271,7 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
       <div key="sealed" className="grid gap-2 border border-crease p-3">
         <p className="text-sm text-paper/80">
           A sealed {a.pending.kind.toLowerCase()} check is waiting. Only the
-          parties can read its answer; the chain has learned nothing.
+          parties and their auditor can read its answer; the chain has learned nothing.
         </p>
         {myBit === null ? (
           <button
@@ -332,6 +333,13 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
   }
 
   if (role === "Borrower" && s === "Open" && !a.accepted) {
+    if (a.auditor.proposed !== zeroAddress)
+      blocks.push(
+        <p key="accept-auditor" className="text-xs text-peach">
+          Accepting also gives the auditor {short(a.auditor.proposed)} read access to this agreement until{" "}
+          {day(a.auditor.proposedUntil)}.
+        </p>,
+      );
     blocks.push(
       <p key="accept-note" className="text-xs text-dim">
         Decrypt the terms on the left before you accept. If the lender set a cap

@@ -1,5 +1,5 @@
 import "server-only";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createPublicClient, fallback, http, parseEventLogs, type PublicClient } from "viem";
 import { bscTestnet } from "viem/chains";
@@ -17,6 +17,8 @@ const CHUNK_ATTEMPTS = 6;
 const RETRY_PAUSE_MS = 4_000;
 const SAVE_EVERY_CHUNKS = 10;
 const CATCH_UP_PAUSE_MS = 2_500;
+const RETRY_SCAN_AFTER_MS = 30_000;
+const CONFIRMATIONS = 5n;
 
 export type TimelineEntry = {
   block: number;
@@ -59,6 +61,7 @@ let scannedTo = firstBlock - 1n;
 let loaded: Promise<void> | null = null;
 let running: Promise<boolean> | null = null;
 let lastScan = 0;
+let lastFailure = 0;
 
 function describe(name: string, args: Record<string, unknown>) {
   const kind = CHECK_NAME[Number(args.kind ?? 0)]?.toLowerCase();
@@ -76,7 +79,7 @@ function describe(name: string, args: Record<string, unknown>) {
     case "Repaid":
       return "Repayment. The amount is a ciphertext.";
     case "CheckSealed":
-      return `A ${kind} check was computed. Its answer is readable by the two parties only.`;
+      return `A ${kind} check was computed. Its answer is readable only by the parties and their auditor.`;
     case "CheckRequested":
       return kind === "close"
         ? "Borrower asked to close. The bit 'debt is zero' is published."
@@ -90,7 +93,7 @@ function describe(name: string, args: Record<string, unknown>) {
     case "AuditorProposed":
       return "Lender proposed an auditor.";
     case "AuditorSet":
-      return "The auditor was set or removed.";
+      return BigInt((args.auditor as string) ?? "0x0") === 0n ? "The auditor was removed." : "Borrower accepted the auditor, who can read from now on.";
     case "Cancelled":
       return "Lender cancelled before the draw. Collateral went back.";
     default:
@@ -101,8 +104,13 @@ function describe(name: string, args: Record<string, unknown>) {
 function adopt(stored: Stored) {
   if (stored.escrow.toLowerCase() !== escrow.toLowerCase()) return;
   if (BigInt(stored.scannedTo) <= scannedTo) return;
+  const next = new Map<string, TimelineEntry[]>();
+  for (const [id, entries] of Object.entries(stored.entries)) {
+    if (!Array.isArray(entries)) throw new Error(`timeline cache entry ${id} is not a list`);
+    next.set(id, [...entries]);
+  }
   byId.clear();
-  for (const [id, entries] of Object.entries(stored.entries)) byId.set(id, [...entries]);
+  for (const [id, entries] of next) byId.set(id, entries);
   scannedTo = BigInt(stored.scannedTo);
 }
 
@@ -118,7 +126,9 @@ async function load() {
 async function save() {
   const stored: Stored = { escrow, scannedTo: Number(scannedTo), entries: Object.fromEntries(byId) };
   try {
-    await writeFile(CACHE_FILE, JSON.stringify(stored));
+    const draft = `${CACHE_FILE}.tmp`;
+    await writeFile(draft, JSON.stringify(stored));
+    await rename(draft, CACHE_FILE);
   } catch (error) {
     console.error("timeline cache not written", error);
   }
@@ -135,6 +145,7 @@ async function timeOf(block: bigint) {
 
 async function readChunk({ client, span }: Source, from: bigint, head: bigint) {
   const to = from + span - 1n > head ? head : from + span - 1n;
+  if ((await client.getBlockNumber()) < to) throw new Error("log source is behind the scanned range");
   const raw = await client.getLogs({ address: escrow, fromBlock: from, toBlock: to });
   const logs = parseEventLogs({ abi: escrowAbi, logs: raw });
   const found: { id: string; entry: TimelineEntry }[] = [];
@@ -176,7 +187,7 @@ async function nextChunk(from: bigint, head: bigint) {
 
 async function scan() {
   try {
-    const head = await headers.getBlockNumber();
+    const head = (await headers.getBlockNumber()) - CONFIRMATIONS;
     let chunks = 0;
     while (scannedTo < head) {
       const { to, found } = await nextChunk(scannedTo + 1n, head);
@@ -191,6 +202,7 @@ async function scan() {
     return true;
   } catch (error) {
     console.error("timeline scan stopped at block", Number(scannedTo), error);
+    lastFailure = Date.now();
     await save();
     return false;
   }
@@ -200,11 +212,12 @@ export async function timeline(id: string) {
   loaded ??= load();
   await loaded;
   const fresh = Date.now() - lastScan < RESCAN_AFTER_MS;
-  if (!fresh) {
+  const coolingDown = Date.now() - lastFailure < RETRY_SCAN_AFTER_MS;
+  if (!fresh && !coolingDown) {
     running ??= scan().finally(() => {
       running = null;
     });
   }
-  const complete = fresh || (await Promise.race([running!, pause(ANSWER_WITHIN_MS).then(() => false)]));
+  const complete = fresh || (running !== null && (await Promise.race([running, pause(ANSWER_WITHIN_MS).then(() => false)])));
   return { entries: byId.get(id) ?? [], complete, scannedTo: Number(scannedTo) };
 }

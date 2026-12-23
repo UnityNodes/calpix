@@ -2,7 +2,7 @@
   "chainId": 56,
   "rpc": "https://bsc-dataseed.bnbchain.org",
   "priceFeed": "0x0567F2323251f0Aab15c8dFb1967E4e8A7D42aeE",
-  "maxPriceAgeSeconds": 86400,
+  "maxPriceAgeSeconds": 3600,
   "wrappersRegistry": null,
   "collateralUnderlying": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
   "debtUnderlying": "0x55d398326f99059fF775485246999027B3197955",

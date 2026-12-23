@@ -8,7 +8,7 @@ import { statusLabel, statusTone } from "@/components/app/status-strip";
 import { WalletPrep } from "@/components/app/wallet-prep";
 import { Numeral } from "@/components/glyphs";
 import type { Agreement } from "@/lib/chain";
-import { TOKENS, feedInfo } from "@/lib/config";
+import { DEMO_AUDITOR, TOKENS, feedInfo } from "@/lib/config";
 import { duration, short } from "@/lib/format";
 import { useAgreements } from "@/lib/hooks";
 
@@ -20,6 +20,8 @@ function roleOf(a: Agreement, me?: string) {
   if (a.auditor.account.toLowerCase() === m || a.auditor.proposed.toLowerCase() === m) return "Auditor";
   return null;
 }
+
+const openToAll = (a: Agreement) => a.auditor.account.toLowerCase() === DEMO_AUDITOR.address.toLowerCase();
 
 function Row({ a, role }: { a: Agreement; role: string | null }) {
   const bit = publicBit(a.status);
@@ -44,7 +46,7 @@ function Row({ a, role }: { a: Agreement; role: string | null }) {
         <p className="hidden text-sm text-dim md:block">
           {feedInfo(a.priceFeed).demo ? "Demo price" : "Chainlink"} · {duration(a.cureWindow)} to top up
         </p>
-        <span className="text-right text-[11px] tracking-[0.14em] text-peach uppercase">{role ?? ""}</span>
+        <span className="text-right text-[11px] tracking-[0.14em] text-peach uppercase">{role ?? (openToAll(a) ? "No wallet needed" : "")}</span>
       </Link>
     </li>
   );
@@ -54,16 +56,17 @@ export default function Agreements() {
   const { address } = useAccount();
   const { data, isLoading, error } = useAgreements();
   const mine = (data ?? []).filter((a) => roleOf(a, address));
-  const others = (data ?? []).filter((a) => !roleOf(a, address));
+  const others = (data ?? []).filter((a) => !roleOf(a, address)).sort((x, y) => Number(openToAll(y)) - Number(openToAll(x)));
 
   return (
     <div className="grid gap-10 lg:grid-cols-[1fr_22rem]">
       <div>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="font-display text-[clamp(2rem,5vw,3.4rem)] leading-none font-extrabold text-peach uppercase">Agreements</h1>
+            <h1 className="font-display text-[clamp(1.5rem,8vw,3.4rem)] leading-none font-extrabold text-peach uppercase">Agreements</h1>
             <p className="mt-3 max-w-[56ch] text-sm text-paper/70">
-              Every agreement on the escrow. Without a role in one, you see what everyone sees: the parties, the tokens and one bit.
+              Every agreement on the escrow. Without a role in one, you see what everyone sees: the parties, the tokens and one bit. The ones marked &quot;No
+              wallet needed&quot; have a public demo auditor, so anyone can decrypt them.
             </p>
           </div>
           <Link href="/app/new" className="cx-btn cx-btn-solid">
@@ -119,7 +122,7 @@ export default function Agreements() {
 
       <aside className="grid content-start gap-4">
         {address ? (
-          <WalletPrep />
+          <WalletPrep key={address ?? "no-wallet"} />
         ) : (
           <div className="leaf p-5 text-sm text-paper/75">Connect a wallet on BSC testnet to open agreements and read your own.</div>
         )}

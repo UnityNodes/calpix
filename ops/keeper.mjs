@@ -1,35 +1,51 @@
-import { writeFileSync } from "node:fs";
-import { CHECK, escrow, lender, log, send, settlePending, checkAndSettle, status, GAS } from "./lib.mjs";
+import { renameSync, writeFileSync } from "node:fs";
+import { formatEther, parseEther } from "ethers";
+import { CHECK, escrow, lender, log, provider, send, settlePending, checkAndSettle, status, GAS } from "./lib.mjs";
 import { alert } from "./alert.mjs";
 
 const REQUEST_TTL = 3600;
+const CHECKS_KEPT_FOR_ENFORCEMENT = 2;
+const ENFORCEMENT_RETRY_SECONDS = 180;
+const LOW_BALANCE = parseEther(process.env.KEEPER_MIN_BALANCE ?? "0.02");
+
 const args = process.argv.slice(2);
 const flag = (name, fallback) => {
   const i = args.indexOf(name);
   return i === -1 ? fallback : args[i + 1];
 };
+const seconds = (name, fallback) => {
+  const value = Number(flag(name, fallback));
+  if (!Number.isFinite(value) || value < 0) throw new Error(`${name} needs a number of seconds`);
+  return value;
+};
 const once = args.includes("--once");
-const POLL_SECONDS = Number(flag("--poll", 60));
-const CHECK_EVERY_SECONDS = Number(flag("--every", 600));
+const POLL_SECONDS = seconds("--poll", 60);
+const CHECK_EVERY_SECONDS = seconds("--every", 900);
 const only = flag("--id", null);
 
 const me = lender;
-const lastCheck = new Map();
+const mine = new Set();
+let scannedTo = 0;
+const lastRoutine = new Map();
+const lastEnforcement = new Map();
 const now = () => Math.floor(Date.now() / 1000);
 
 async function myAgreements() {
   if (only) return [BigInt(only)];
   const count = Number(await escrow(me).agreementCount());
-  const ids = [];
-  for (let id = 1; id <= count; id++) {
+  for (let id = scannedTo + 1; id <= count; id++) {
     const terms = await escrow(me).termsOf(id);
-    if (terms.lender.toLowerCase() === me.address.toLowerCase()) ids.push(BigInt(id));
+    if (terms.lender.toLowerCase() === me.address.toLowerCase()) mine.add(BigInt(id));
+    scannedTo = id;
   }
-  return ids;
+  return [...mine];
 }
 
-function due(id) {
-  return now() - (lastCheck.get(id) ?? 0) >= CHECK_EVERY_SECONDS;
+const elapsed = (map, id, gap) => now() - (map.get(id) ?? 0) >= gap;
+
+async function checksLeft(id) {
+  const [left] = await escrow(me).checksLeft(id, me.address);
+  return Number(left);
 }
 
 async function settleIfPublished(id) {
@@ -41,39 +57,66 @@ async function settleIfPublished(id) {
   return true;
 }
 
+async function routineCheck(id, kind, note) {
+  if (!elapsed(lastRoutine, id, CHECK_EVERY_SECONDS)) return false;
+  const left = await checksLeft(id);
+  if (left <= CHECKS_KEPT_FOR_ENFORCEMENT) {
+    log(`#${id}: ${left} check(s) left this hour, keeping them for enforcement`);
+    lastRoutine.set(id, now());
+    return false;
+  }
+  lastRoutine.set(id, now());
+  log(`#${id}: ${note}`);
+  await checkAndSettle(me, id, kind);
+  return true;
+}
+
+async function enforcementCheck(id) {
+  if (!elapsed(lastEnforcement, id, ENFORCEMENT_RETRY_SECONDS)) return false;
+  lastEnforcement.set(id, now());
+  if ((await checksLeft(id)) === 0) throw new Error("cure window closed but no checks are left this hour");
+  log(`#${id}: cure window closed, checking again`);
+  await checkAndSettle(me, id, CHECK.Call);
+  return true;
+}
+
 async function tend(id) {
   if (await settleIfPublished(id)) return;
   const st = await status(id);
+  let acted = false;
   if (st === "Active") {
-    if (!due(id)) return;
-    lastCheck.set(id, now());
-    log(`#${id}: Active, routine sealed check`);
-    await checkAndSettle(me, id, CHECK.Call);
+    acted = await routineCheck(id, CHECK.Call, "Active, routine sealed check");
   } else if (st === "MarginCall") {
     const deadline = Number(await escrow(me).cureDeadlineOf(id));
-    if (now() >= deadline) {
-      log(`#${id}: cure window closed, checking again`);
-      await checkAndSettle(me, id, CHECK.Call);
-    } else if (due(id)) {
-      lastCheck.set(id, now());
-      log(`#${id}: MarginCall, ${deadline - now()} s left to cure, checking the liquidation line`);
-      await checkAndSettle(me, id, CHECK.Liquidation);
-    }
+    acted =
+      now() >= deadline
+        ? await enforcementCheck(id)
+        : await routineCheck(id, CHECK.Liquidation, `MarginCall, ${deadline - now()} s left to cure, checking the liquidation line`);
   } else if (st === "Liquidatable") {
     log(`#${id}: Liquidatable, liquidating`);
     await send("liquidate", escrow(me).liquidate(id, GAS));
     await settlePending(me, id);
-  } else {
-    return;
+    acted = true;
+  } else if (st === "Liquidated" || st === "Closed") {
+    mine.delete(id);
   }
-  log(`#${id}: status ${await status(id)}`);
+  if (acted) log(`#${id}: status ${await status(id)}`);
 }
 
 const HEARTBEAT = process.env.KEEPER_HEARTBEAT;
 
+function beat(state) {
+  if (!HEARTBEAT) return;
+  const draft = `${HEARTBEAT}.tmp`;
+  writeFileSync(draft, JSON.stringify({ at: now(), ...state }));
+  renameSync(draft, HEARTBEAT);
+}
+
 async function round() {
+  const balance = await provider.getBalance(me.address);
+  if (balance < LOW_BALANCE) await alert(`Calpix keeper: the lender wallet holds ${formatEther(balance)} BNB, below ${formatEther(LOW_BALANCE)}. Top it up or checks and liquidations will stop.`);
   const ids = await myAgreements();
-  log(`${ids.length} agreement(s) of this lender`);
+  log(`${ids.length} open agreement(s) of this lender`);
   const errors = [];
   for (const id of ids) {
     try {
@@ -85,13 +128,13 @@ async function round() {
     }
   }
   if (errors.length) await alert(`Calpix keeper: ${errors.length} agreement(s) failed this round. ${errors.join("; ").slice(0, 600)}`);
-  if (HEARTBEAT) writeFileSync(HEARTBEAT, JSON.stringify({ at: Math.floor(Date.now() / 1000), agreements: ids.length, errors: errors.length }));
-  return ids.length;
+  beat({ agreements: ids.length, errors: errors.length });
+  return errors.length;
 }
 
 log(`keeper for lender ${me.address}, every ${CHECK_EVERY_SECONDS} s per agreement${only ? `, agreement #${only} only` : ""}`);
 if (once) {
-  await round();
+  process.exitCode = (await round()) ? 1 : 0;
 } else {
   for (;;) {
     try {

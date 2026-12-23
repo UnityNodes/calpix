@@ -1,6 +1,6 @@
 # Calpix privacy model
 
-What the contract hides, what it shows, who can see what, and which attacks it does and does not stop. Every claim names the test or log that backs it. Contract: [`src/CalpixEscrow.sol`](./src/CalpixEscrow.sol). Tests: [`test/CalpixEscrow.t.sol`](./test/CalpixEscrow.t.sol).
+What the contract hides, what it shows, who can see what, and which attacks it does and does not stop. Every claim the contract enforces names the test or log that backs it; what it cannot stop is stated as a limit. Contract: [`src/CalpixEscrow.sol`](./src/CalpixEscrow.sol). Tests: [`test/CalpixEscrow.t.sol`](./test/CalpixEscrow.t.sol).
 
 ## Actors
 
@@ -8,14 +8,14 @@ What the contract hides, what it shows, who can see what, and which attacks it d
 |---|---|---|
 | Lender | yes | open, cancel before the draw, check, publish, liquidate, propose or remove an auditor |
 | Borrower | yes | accept a hash of the terms, pledge, draw, top up, withdraw, repay, check, publish, close, accept a named auditor or remove one |
-| Auditor | yes, while accepted and not expired | nothing: the auditor reads and cannot start or replace a check (`test_requestCheck_onlyParties`) |
+| Auditor | yes, while accepted and not expired | nothing in the escrow: the auditor cannot start, replace or publish a check, or move funds (`test_requestCheck_onlyParties`). It can disclose what it reads, see threat 9 |
 | Anyone else | no | settle a result that a party has already published |
 | Zama KMS and relayer | decrypts only handles a party asked for, or handles made public | none |
 | Deployer | no; the contract has no owner and no admin path | none |
 
 ## What is hidden
 
-Principal, the fee, collateral, debt, the opening, call and liquidation ratios, the seized and refunded amounts, and the result of every routine check. All are `euint64` or `ebool` handles, shared with `FHE.allow` only to the lender, the borrower and an active auditor (`_share`, `_setPending`).
+Principal, the fee, collateral, debt, the opening, call and liquidation ratios, and the result of every routine check. All are `euint64` or `ebool` handles, shared with `FHE.allow` only to the lender, the borrower and an active auditor (`_share`, `_setPending`). The seized and refunded amounts stay with the contract: the lender sees what it received in its own token balance, the borrower sees its refund the same way, and nobody else gets a handle.
 
 Tests: `test_stranger_cannotReadBook`, `test_auditor_canReadBook`, `test_sealedCheck_onlyPartiesCanReadTheBit`.
 
@@ -54,7 +54,7 @@ The cost: a "short" computed before a real top-up can still be settled after it 
 
 ### 3a. A party parks a check to block the other
 
-Only one check is pending at a time. For five minutes (`CHECK_HOLD`) the other party cannot replace it, so a result that is about to be settled cannot be swapped away. After five minutes anyone of the two can replace it (`test_requestCheck_otherPartyCannotReplaceAFreshCheck`, `test_requestCheck_parkedCheckHoldsTheSlotForFiveMinutesOnly`). A parked check never blocks the seizure itself (`test_liquidate_cannotBeBlockedByAParkedCheck`), and the borrower's close request sits in its own slot (`test_closeRequest_cannotBlockTheLendersCheckOrLiquidation`).
+Only one check is pending at a time. For five minutes (`CHECK_HOLD`) the other party cannot replace it, so a result that is about to be settled cannot be swapped away. After five minutes either of the two can replace it (`test_requestCheck_otherPartyCannotReplaceAFreshCheck`, `test_requestCheck_parkedCheckHoldsTheSlotForFiveMinutesOnly`). A parked check never blocks the seizure itself (`test_liquidate_cannotBeBlockedByAParkedCheck`), and the borrower's close request sits in its own slot (`test_closeRequest_cannotBlockTheLendersCheckOrLiquidation`).
 
 ### 3b. The lender changes the terms before the borrower accepts
 
@@ -86,6 +86,8 @@ On testnet a demo agreement uses a `DemoPriceFeed` whose owner sets the price, s
 
 A removed or expired auditor gets no access to values created afterwards (`test_removeAuditor_stopsAccessToNewState`). Handles already shared stay readable to that auditor: the Zama ACL has no revocation, so access is cut going forward, not backward.
 
+Reading is not the limit of what a reader can do. Anyone the ACL allows on a handle can call the ACL directly to pass that handle on to another address, or to mark it publicly decryptable. That holds for the lender, the borrower and the auditor alike, and the escrow cannot prevent it; it is the on-chain form of a reader showing the numbers to someone else. Such a disclosure moves no funds and no status: `settle` accepts only a result that a party published through the escrow. So accepting an auditor means trusting it with the whole book for good, which is why only the borrower can accept one.
+
 ### 10. Metadata
 
 The time of every transaction is public, including sealed checks, so an observer can see how often the lender monitors the loan, but not the answers. Collateral and debt transfers are confidential ERC-7984 transfers: the token contract and the parties are visible, the amount is not.
@@ -104,6 +106,8 @@ The same holds on the way out. A lender that unwraps or sells seized collateral 
 
 ### 12. A draw that paid nothing
 
+The lender does learn the outcome: the confidential token lets both ends of a transfer read the amount that moved, so the lender sees whether its principal left. That is its own money, but with a cap in the terms it is also one answer about the cap.
+
 If collateral does not cover principal plus fee at the opening ratio, `draw` pays zero and charges no fee, without reverting (`test_draw_paysNothingWhenCollateralIsShort`, `test_draw_mustCoverPrincipalPlusFee`, `test_fee_isNotChargedWhenNothingWasPaidOut`). Outsiders cannot tell. The agreement is Active with zero debt, and the lender can no longer cancel it; the borrower closes it and takes the collateral back. A borrower can waste a lender's agreement this way at the price of gas.
 
 ### 13. Maturity
@@ -118,11 +122,11 @@ What the lender learns: one bit per check, "the total is above my cap". It knows
 
 What the public learns: nothing new in a single agreement. Across agreements the timing can be read: a margin call on one loan right after a draw on another, with no price move, suggests a cap. Whether an agreement has a cap at all is not visible; "no cap" is an encrypted maximum value.
 
-A lender with several agreements, each with its own cap, gets one comparison point per agreement, so every cap the borrower accepts is a probe of its total. A lender cannot make such a point alone: a check needs an Active agreement, which needs the borrower to accept the terms and draw the loan. The borrower reads each cap before accepting and can refuse. Each party may request at most six checks per agreement per hour (`CHECKS_PER_HOUR`, `CHECK_WINDOW`); a seventh reverts with `CheckLimit`. The lender and the borrower have separate budgets, so a lender that spends its checks cannot stop the borrower from checking to cure. The window is fixed, not rolling: a party can spend six checks at the end of one window and six more at the start of the next, so the worst case is twelve bits in a few minutes, then six an hour. Closing, liquidation and settlement are not counted. The keeper in `ops/` checks every ten minutes by default, inside the budget.
+A lender with several agreements, each with its own cap, gets one comparison point per agreement, so every cap the borrower accepts is a probe of its total. A lender cannot make such a point alone: a check needs an Active agreement, which needs the borrower to accept the terms and draw the loan. The borrower reads each cap before accepting and can refuse. Each party may request at most six checks per agreement per hour (`CHECKS_PER_HOUR`, `CHECK_WINDOW`); a seventh reverts with `CheckLimit`. The lender and the borrower have separate budgets, so a lender that spends its checks cannot stop the borrower from checking to cure. The lender can read the result of a check the borrower requested, so the borrower's own checks also inform the lender, up to twelve results an hour between the two. The window is fixed, not rolling: the check that opens a window counts, so a party can spend five more at the end of that window and six at the start of the next: the worst case is eleven bits in a few minutes, then six an hour. Closing, liquidation and settlement are not counted. The keeper in `ops/` checks every fifteen minutes by default and keeps two checks an hour in reserve.
 
 A breach is an event of default. More collateral does not cure it, only repaying some lender does, and if the breach outlasts the cure window the loan can be liquidated with the penalty even though it is fully covered. Once the lender has started the seizure, the answer computed at that moment stands: repaying another lender after `liquidate` does not undo it, the same way a top-up is refused once a seizure is live.
 
-The total is kept in 128 bits and "no cap" is the largest 64-bit value, so a borrower whose loans sum past 2^64 units would breach a loan with no cap. With a principal limit of 2^62 units per loan that takes four loans of about 4.6 trillion USDC each.
+The total is kept in 128 bits and "no cap" is the largest 64-bit value, so a borrower whose loans sum past 2^64 units would breach a loan with no cap. With a principal limit of 2^62 units per loan that takes two to four loans of about 4.6 trillion USDC each, since the fee counts too.
 
 What the cap does not see: loans outside Calpix, loans in another token, and loans taken from another address. A borrower with a second address escapes it, so the lender has to know which addresses belong to the firm, as it does off-chain.
 
@@ -158,7 +162,7 @@ Each row is an attack we ran, in a test or live on testnet, and what stopped it.
 | Lender probes the borrower's total borrowing with a throwaway agreement | Needs the borrower to accept and draw | `test_probe_aLenderCannotTestTheTotalWithoutTheBorrowerAcceptingAndDrawing` |
 | Rapid checks to narrow a hidden number | Seventh check in an hour reverts; borrower keeps its own budget | `test_budget_aSeventhCheckInAnHourIsRefused`, `test_budget_theBorrowerKeepsItsOwnChecksToCure` |
 | A stranger or a removed auditor reads the book | Not allowed by the ACL; a removed auditor keeps only what was already shared | `test_stranger_cannotReadBook`, `test_removeAuditor_stopsAccessToNewState` |
-| Find any agreed amount in the chain data of the live runs | None of 18 known amounts appears in calldata, event data or topics of 71 escrow transactions | [`scripts/scan-plaintext.mjs`](./scripts/scan-plaintext.mjs), run in CI |
+| Find any agreed amount in the chain data of the live runs | None of 18 known amounts appears in calldata, event data or topics of 84 escrow transactions | [`scripts/scan-plaintext.mjs`](./scripts/scan-plaintext.mjs), run in CI |
 
 ## What Calpix trusts
 
