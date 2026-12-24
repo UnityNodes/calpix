@@ -16,6 +16,9 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
               <Link href="/app/live" className="text-peach hover:text-paper">
                 Live run
               </Link>
+              <Link href="/app/leak" className="text-dim hover:text-paper">
+                Leak Lab
+              </Link>
               <Link href="/app" className="text-dim hover:text-paper">
                 Agreements
               </Link>

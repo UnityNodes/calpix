@@ -135,3 +135,9 @@ body {
     transition: none;
   }
 }
+
+.leak-sealed {
+  background-color: var(--color-leaf-2);
+  background-image: repeating-conic-gradient(var(--color-dim) 0% 25%, transparent 0% 50%);
+  background-size: 4px 4px;
+}
