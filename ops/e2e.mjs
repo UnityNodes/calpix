@@ -14,6 +14,7 @@ import {
   encrypt,
   erc20,
   escrow,
+  finish,
   escrowAddr,
   feedAbi,
   lender,
@@ -111,3 +112,4 @@ async function main() {
 }
 
 await main();
+finish();

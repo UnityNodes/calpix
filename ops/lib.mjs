@@ -94,6 +94,13 @@ function sdkFor(user) {
   return sdk;
 }
 
+export function finish() {
+  for (const sdk of sdks.values()) sdk.terminate();
+  sdks.clear();
+  provider.destroy();
+  process.exit(process.exitCode ?? 0);
+}
+
 export const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
 export async function send(label, txPromise) {

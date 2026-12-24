@@ -13,6 +13,7 @@ import {
   deployments,
   encrypt,
   escrow,
+  finish,
   lender,
   log,
   send,
@@ -120,3 +121,4 @@ async function main() {
 }
 
 await main();
+finish();

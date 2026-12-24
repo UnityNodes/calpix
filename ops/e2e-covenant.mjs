@@ -14,6 +14,7 @@ import {
   encrypt,
   erc20,
   escrow,
+  finish,
   escrowAddr,
   lender,
   log,
@@ -168,3 +169,4 @@ async function main() {
 }
 
 await main();
+finish();

@@ -51,6 +51,8 @@ The script decrypts the total as the borrower at each step, confirms that neithe
 
 **Agreement #6, the keeper.** A loan of $10 against 0.03 cWBNB on the demo feed with a 120 s cure window. Nobody presses a button after the draw: [`ops/keeper.mjs`](../ops/keeper.mjs) runs a sealed check, publishes when the price falls to $470, waits out the cure window, checks again, liquidates and settles. Log: [`deployments/e2e-keeper-bsc-testnet-2026-12-23-v6.log`](../deployments/e2e-keeper-bsc-testnet-2026-12-23-v6.log).
 
-After the runs the lender proposed and the borrower accepted a public demo auditor on all six agreements, so anyone can decrypt the terms in the app without a wallet. Its key is in [`deployments/bsc-testnet.json`](../deployments/bsc-testnet.json).
+**Agreement #19, the same repaid loan on the current SDK.** Run on 2026-12-24 after `ops/` moved from the deprecated `@zama-fhe/relayer-sdk` to `@zama-fhe/sdk` 3.9: $5 and a $0.05 fee against 0.03 cWBNB on Chainlink, a sealed check that stays sealed, repayment of $5.05 and a close that returns the collateral. It has the auditor from its terms, not the demo auditor. Log: [`deployments/e2e-bsc-testnet-2026-12-24-sdk.log`](../deployments/e2e-bsc-testnet-2026-12-24-sdk.log).
+
+After the runs the lender proposed and the borrower accepted a public demo auditor on agreements #1 to #6, so anyone can decrypt the terms in the app without a wallet. Its key is in [`deployments/bsc-testnet.json`](../deployments/bsc-testnet.json).
 
 Earlier versions of the escrow, with their own runs and logs in [`deployments/`](../deployments), are listed in the same file. The one before this, `0x78Cc260a0376A983c69BA6Eb30208c226ad7f699`, ran the same six scenarios on 20 December; it was replaced on 23 December after a review found that a single dip under the liquidation line left the lender a standing right to seize.

@@ -1,6 +1,6 @@
 import { renameSync, writeFileSync } from "node:fs";
 import { formatEther, parseEther } from "ethers";
-import { CHECK, escrow, lender, log, provider, send, settlePending, checkAndSettle, status, GAS } from "./lib.mjs";
+import { CHECK, checkAndSettle, escrow, finish, GAS, lender, log, provider, send, settlePending, status } from "./lib.mjs";
 import { alert } from "./alert.mjs";
 
 const REQUEST_TTL = 3600;
@@ -135,6 +135,7 @@ async function round() {
 log(`keeper for lender ${me.address}, every ${CHECK_EVERY_SECONDS} s per agreement${only ? `, agreement #${only} only` : ""}`);
 if (once) {
   process.exitCode = (await round()) ? 1 : 0;
+  finish();
 } else {
   for (;;) {
     try {

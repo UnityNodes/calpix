@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { Contract } from "ethers";
-import { GAS, NO_CAP, acceptTerms, auditor, borrower, cwbnbAddr, deployments, encrypt, escrow, escrowAddr, lender, log, send, status, userDecrypt } from "./lib.mjs";
+import { acceptTerms, auditor, borrower, cwbnbAddr, deployments, encrypt, escrow, escrowAddr, finish, GAS, lender, log, NO_CAP, send, status, userDecrypt } from "./lib.mjs";
 
 const CURE_SECONDS = 120;
 const feed = new Contract(deployments.DemoPriceFeed, ["function set(int256)"], lender);
@@ -73,3 +73,4 @@ await expect(id, "Liquidatable");
 keeper(id);
 await expect(id, "Liquidated");
 log("KEEPER E2E OK");
+finish();
