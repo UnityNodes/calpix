@@ -158,7 +158,7 @@ node preflight.mjs mainnet # needs no key
 
 The live run needs one small service: `node live-setup.mjs` creates and funds two gas wallets in `.env.live`, and `node live.mjs` (unit in [`ops/systemd/`](./ops/systemd)) hands out gas on localhost, with a limit per address and per day. Its limiter has its own tests: `node --test ops/live/limiter.test.mjs`.
 
-The app is Next.js with wagmi and viem; encryption, private reads and public reveals run in the browser through Zama's `@zama-fhe/sdk` 3.9. The scripts in `ops/` use `@zama-fhe/relayer-sdk/node`, which Zama has since deprecated in favour of the same SDK; moving them is on the list below.
+The app is Next.js with wagmi and viem; encryption, private reads and public reveals run in the browser through Zama's `@zama-fhe/sdk` 3.9. The scripts in `ops/` use the same SDK through its ethers adapter and Node transport, so the keeper and the app share one code path to Zama's relayer.
 
 ## What we learned about FHEVM
 
@@ -171,7 +171,7 @@ The same bytecode runs on BSC mainnet: `ZamaMultiChainConfig` selects Zama's cop
 - Deploy: [`script/DeployMainnet.s.sol`](./script/DeployMainnet.s.sol) refuses any chain but 56.
 - Keeper: [`ops/keeper.mjs`](./ops/keeper.mjs) runs as a systemd service with a heartbeat, a health timer and webhook alerts ([`ops/systemd/`](./ops/systemd)).
 - Incidents: [docs/RUNBOOK.md](./docs/RUNBOOK.md) covers a stalled feed, a stopped keeper, Zama's relayer being down and a leaked key.
-- Not done yet: an external audit, interest that accrues, an allowlist of tokens and feeds, a second oracle, moving `ops/` to `@zama-fhe/sdk`.
+- Not done yet: an external audit, interest that accrues, an allowlist of tokens and feeds and a second oracle.
 
 The full account, with what was reviewed and what Slither reports, is in [docs/MAINNET.md](./docs/MAINNET.md).
 

@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
-import { createInstance } from "@zama-fhe/relayer-sdk/node";
-import { Wallet, JsonRpcProvider, Contract, hexlify, parseUnits } from "ethers";
+import { ZamaSDK } from "@zama-fhe/sdk";
+import { bscTestnet } from "@zama-fhe/sdk/chains";
+import { createConfig } from "@zama-fhe/sdk/ethers";
+import { node } from "@zama-fhe/sdk/node";
+import { Wallet, JsonRpcProvider, Contract, parseUnits } from "ethers";
 
 export const deployments = JSON.parse(readFileSync(new URL("../deployments/bsc-testnet.json", import.meta.url)));
 export const RPC = process.env.BSC_SEND_RPC ?? "https://data-seed-prebsc-1-s1.bnbchain.org:8545";
@@ -73,17 +76,23 @@ export const escrow = (w) => new Contract(escrowAddr, escrowAbi, w);
 export const ctoken = (addr, w) => new Contract(addr, ctokenAbi, w);
 export const erc20 = (addr, w) => new Contract(addr, erc20Abi, w);
 
-export const fhe = await createInstance({
-  chainId: 97,
-  gatewayChainId: 10901,
-  network: RPC,
-  relayerUrl: "https://relayer.testnet.zama.org",
-  aclContractAddress: "0x9Adac873Ae2f737AF011f0778305Cff0B220ac36",
-  kmsContractAddress: "0x1F7CAD0c05fDED5F988683AdfDB4F242b310cdcB",
-  inputVerifierContractAddress: "0xDd378841F0125656b97818d9d371e1027Df4c424",
-  verifyingContractAddressDecryption: "0x5D8BD78e2ea6bbE41f26dFe9fdaEAa349e077478",
-  verifyingContractAddressInputVerification: "0x483b9dE06E4E4C7D35CCf5837A1668487406D955",
-});
+const chain = { ...bscTestnet, network: RPC };
+const sdks = new Map();
+
+function sdkFor(user) {
+  const known = sdks.get(user.address);
+  if (known) return known;
+  const sdk = new ZamaSDK(
+    createConfig({
+      chains: [chain],
+      signer: user,
+      relayers: { [chain.id]: node({ timeout: RELAYER_WAIT_MS }) },
+      telemetry: "off",
+    }),
+  );
+  sdks.set(user.address, sdk);
+  return sdk;
+}
 
 export const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
@@ -97,49 +106,50 @@ export async function send(label, txPromise) {
 }
 
 export async function encrypt(user, values, contract = escrowAddr) {
-  const input = fhe.createEncryptedInput(contract, user.address);
-  for (const v of values) input.add64(v);
-  const { handles, inputProof } = await input.encrypt();
-  return { handles: handles.map((h) => hexlify(h)), proof: hexlify(inputProof) };
+  const { encryptedValues, inputProof } = await within(
+    sdkFor(user).encrypt({
+      values: values.map((value) => ({ type: "euint64", value })),
+      contractAddress: contract,
+      userAddress: user.address,
+    }),
+    RELAYER_WAIT_MS,
+    "Zama relayer (encryption)",
+  );
+  return { handles: [...encryptedValues], proof: inputProof };
 }
 
 export async function userDecrypt(user, items) {
-  const kp = fhe.generateKeypair();
-  const start = Math.floor(Date.now() / 1000);
-  const contracts = [...new Set(items.map((i) => i.contractAddress))];
-  const eip = fhe.createEIP712(kp.publicKey, contracts, start, 1);
-  const sig = await user.signTypedData(
-    eip.domain,
-    { UserDecryptRequestVerification: eip.types.UserDecryptRequestVerification },
-    eip.message,
-  );
   const res = await within(
-    fhe.userDecrypt(items, kp.privateKey, kp.publicKey, sig.replace("0x", ""), contracts, user.address, start, 1),
+    sdkFor(user).decryption.decryptValues(items.map((i) => ({ encryptedValue: i.handle, contractAddress: i.contractAddress }))),
     RELAYER_WAIT_MS,
     "Zama relayer (private read)",
   );
-  return items.map((i) => BigInt(res[i.handle]));
+  return items.map((i) => {
+    if (res[i.handle] === undefined) throw new Error(`the relayer returned no value for ${i.handle}`);
+    return BigInt(res[i.handle]);
+  });
+}
+
+async function publicBit(caller, handle) {
+  const t0 = Date.now();
+  const res = await within(sdkFor(caller).decryption.decryptPublicValues([handle]), RELAYER_WAIT_MS, "Zama relayer (public decryption)");
+  if (!(handle in res.clearValues)) throw new Error(`the relayer returned no value for ${handle}`);
+  const bit = Boolean(res.clearValues[handle]);
+  log(`public bit = ${bit} (${Date.now() - t0} ms via relayer)`);
+  return { bit, proof: res.decryptionProof };
 }
 
 export async function settlePending(caller, id) {
-  const handle = await escrow(caller).pendingResult(id);
-  const t0 = Date.now();
-  const res = await within(fhe.publicDecrypt([handle]), RELAYER_WAIT_MS, "Zama relayer (public decryption)");
-  if (!(handle in res.clearValues)) throw new Error(`the relayer returned no value for ${handle}`);
-  const result = Boolean(res.clearValues[handle]);
-  log(`public bit = ${result} (${Date.now() - t0} ms via relayer)`);
-  await send("settle", escrow(caller).settle(id, result, res.decryptionProof, GAS));
-  return result;
+  const { bit, proof } = await publicBit(caller, await escrow(caller).pendingResult(id));
+  await send("settle", escrow(caller).settle(id, bit, proof, GAS));
+  return bit;
 }
 
 async function settleClose(caller, id) {
   const [, handle] = await escrow(caller).closingOf(id);
-  const t0 = Date.now();
-  const res = await within(fhe.publicDecrypt([handle]), RELAYER_WAIT_MS, "Zama relayer (public decryption)");
-  const repaid = Boolean(res.clearValues[handle]);
-  log(`public bit = ${repaid} (${Date.now() - t0} ms via relayer)`);
-  await send("settleClose", escrow(caller).settleClose(id, repaid, res.decryptionProof, GAS));
-  return repaid;
+  const { bit, proof } = await publicBit(caller, handle);
+  await send("settleClose", escrow(caller).settleClose(id, bit, proof, GAS));
+  return bit;
 }
 
 export async function acceptTerms(id) {
