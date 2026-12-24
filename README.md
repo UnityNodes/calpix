@@ -4,7 +4,7 @@
 
 Margin loans the market can't read: a bilateral loan escrow on BNB Chain where the amounts and the liquidation line stay encrypted with Zama FHE, and the contract still runs the margin call and the liquidation.
 
-[Live run, no wallet](https://calpix.unitynodes.com/app/live) · [Leak Lab](https://calpix.unitynodes.com/app/leak) · [App](https://calpix.unitynodes.com/app) · [Site](https://calpix.unitynodes.com) · [Contract on BSC testnet](https://testnet.bscscan.com/address/0x92207D19523E8241c7B1eAcA210FfA191b6022EA) · [Privacy model](./PRIVACY.md) · [Live runs](./docs/RUNS.md)
+[Demo video, 2:53](https://calpix.unitynodes.com/demo) · [Live run, no wallet](https://calpix.unitynodes.com/app/live) · [Leak Lab](https://calpix.unitynodes.com/app/leak) · [App](https://calpix.unitynodes.com/app) · [Site](https://calpix.unitynodes.com) · [Contract on BSC testnet](https://testnet.bscscan.com/address/0x92207D19523E8241c7B1eAcA210FfA191b6022EA) · [Privacy model](./PRIVACY.md) · [Live runs](./docs/RUNS.md)
 
 - **What is encrypted.** Principal, fee, collateral, debt and the opening, call and liquidation lines. Only the lender, the borrower and an auditor the borrower accepts can decrypt them.
 - **What the chain learns.** The status of the loan, never an amount. A check of the lines stays sealed between the parties; one bit goes public only when the status has to move.

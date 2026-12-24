@@ -1,0 +1,34 @@
+export const DEMO_VIDEO = {
+  src: "/demo/calpix-demo.mp4",
+  captions: "/demo/captions.en.vtt",
+  poster: "/demo/poster.jpg",
+  width: 1920,
+  height: 1080,
+  seconds: 173,
+  agreement: 20,
+};
+
+export type Chapter = { at: number; title: string; body: string };
+
+export const CHAPTERS: Chapter[] = [
+  { at: 0, title: "The attack", body: "31 public checks pin a borrower's call price to within $10." },
+  { at: 16.47, title: "The same checks, sealed", body: "On Calpix the outsider ends with no bound at all." },
+  { at: 28.43, title: "Why desks lend off chain", body: "A visible liquidation line shows traders where you become a forced seller." },
+  { at: 45.77, title: "Two wallets in one tab", body: "The browser makes both keys and encrypts the terms itself." },
+  { at: 63.9, title: "Collateral and the draw", body: "The escrow checks the opening ratio on ciphertexts and pays out." },
+  { at: 78.7, title: "A check nobody else reads", body: "The answer comes back sealed and the public status stays put." },
+  { at: 92.2, title: "Margin call, then liquidation", body: "The price drops, one bit goes public, the 60-second window closes." },
+  { at: 114.1, title: "What the parties can read", body: "The lender decrypts the principal, the collateral and the three lines." },
+  { at: 124.1, title: "One cap across two lenders", body: "Lender A learns one bit: the borrower is over the cap." },
+  { at: 146.1, title: "Proof", body: "No owner, no upgrade key, tests in CI, a threat model." },
+];
+
+export function chapterAt(time: number, chapters: Chapter[] = CHAPTERS) {
+  const next = chapters.findIndex((c) => c.at > time + 0.05);
+  return next === -1 ? chapters.length - 1 : Math.max(0, next - 1);
+}
+
+export function clock(seconds: number) {
+  const whole = Math.floor(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}

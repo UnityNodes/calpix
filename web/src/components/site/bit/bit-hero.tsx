@@ -4,6 +4,7 @@ import { ArrowRightIcon, ArrowUpRightIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { EXPLORER } from "@/lib/config";
+import { DEMO_VIDEO, clock } from "@/lib/demo";
 import { LEAVES, RUN } from "@/lib/proof";
 import { createDither, type Frame } from "./dither";
 
@@ -86,8 +87,8 @@ export function BitHero() {
             <Link href={`/app/a/${RUN.agreement}`} className="text-sm text-paper/70 underline underline-offset-4 hover:text-paper">
               See a liquidated loan
             </Link>
-            <Link href="/app" className="text-sm text-paper/70 underline underline-offset-4 hover:text-paper">
-              Open the app
+            <Link href="/demo" className="text-sm text-paper/70 underline underline-offset-4 hover:text-paper">
+              Watch the demo, {clock(DEMO_VIDEO.seconds)}
             </Link>
           </div>
         </div>

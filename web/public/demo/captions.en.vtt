@@ -1,0 +1,147 @@
+WEBVTT
+
+00:00:00.120 --> 00:00:01.880
+Your loan has a kill price.
+
+00:00:01.880 --> 00:00:03.930
+Thirty-one answers expose it.
+
+00:00:05.550 --> 00:00:07.300
+Unless the answers are sealed.
+
+00:00:07.300 --> 00:00:10.390
+This is that attack, live in a browser.
+
+00:00:10.390 --> 00:00:16.370
+Thirty-one public margin checks pin the call price
+between five hundred and five hundred ten dollars.
+
+00:00:16.770 --> 00:00:20.390
+Same loan, same thirty-one checks, on Calpix.
+
+00:00:20.390 --> 00:00:22.290
+The notebook stays empty.
+
+00:00:22.290 --> 00:00:28.340
+Calpix is a margin loan on BNB Chain where the chain
+learns one bit, and never an amount.
+
+00:00:28.730 --> 00:00:33.170
+Credit desks lend against crypto off chain
+for exactly this reason.
+
+00:00:33.170 --> 00:00:40.700
+On chain, your collateral, your debt and your liquidation line
+tell every trader where you become a forced seller.
+
+00:00:40.700 --> 00:00:45.670
+Zama's FHE lets a contract compare those numbers
+without ever opening them.
+
+00:00:46.070 --> 00:00:47.580
+No wallet needed.
+
+00:00:47.580 --> 00:00:52.110
+This browser tab just made two keys,
+a lender and a borrower.
+
+00:00:52.110 --> 00:00:55.680
+The lender offers one dollar against wrapped BNB.
+
+00:00:55.680 --> 00:01:01.130
+Principal, fee and all three lines are encrypted right here,
+before they leave the tab.
+
+00:01:04.200 --> 00:01:06.990
+The borrower posts collateral and draws.
+
+00:01:06.990 --> 00:01:10.500
+The escrow checked the opening ratio on ciphertexts.
+
+00:01:10.500 --> 00:01:15.320
+On the block explorer you see a transaction
+and two addresses. No amount.
+
+00:01:19.000 --> 00:01:20.500
+A routine check.
+
+00:01:20.500 --> 00:01:24.610
+The answer comes back sealed,
+and only the two parties can open it.
+
+00:01:24.610 --> 00:01:26.860
+The public status does not move.
+
+00:01:32.500 --> 00:01:34.310
+Now the price drops.
+
+00:01:34.310 --> 00:01:36.920
+This time the lender publishes the answer.
+
+00:01:36.920 --> 00:01:40.470
+A single bit goes public, Zama's KMS signs it,
+
+00:01:40.470 --> 00:01:44.790
+and the contract opens a margin call
+with a sixty second window.
+
+00:01:44.790 --> 00:01:49.490
+The borrower stays silent, the window closes,
+and the lender liquidates.
+
+00:01:49.490 --> 00:01:52.580
+Collateral covers the debt plus five percent.
+
+00:01:52.580 --> 00:01:53.980
+The rest goes back.
+
+00:01:54.400 --> 00:01:55.730
+And the parties?
+
+00:01:55.730 --> 00:01:58.810
+One click decrypts everything they are entitled to:
+
+00:01:58.810 --> 00:02:01.940
+the principal, the collateral, and all three lines.
+
+00:02:04.400 --> 00:02:06.940
+One more thing no custodian can do.
+
+00:02:06.940 --> 00:02:10.840
+Lender A capped this borrower's
+total borrowing at eight dollars.
+
+00:02:10.840 --> 00:02:13.660
+The borrower took five more from lender B.
+
+00:02:13.660 --> 00:02:18.240
+A's loan went into a margin call,
+though A's collateral never moved.
+
+00:02:18.240 --> 00:02:20.650
+A learned one bit: over the cap.
+
+00:02:20.650 --> 00:02:22.840
+Not how much. Not from whom.
+
+00:02:26.400 --> 00:02:30.500
+The escrow has no owner, no pause, and no upgrade key.
+
+00:02:30.500 --> 00:02:33.330
+Ninety-five tests run in CI.
+
+00:02:33.330 --> 00:02:39.400
+The privacy model lists fourteen threats, and names the test
+for each one the contract can stop.
+
+00:02:39.400 --> 00:02:43.300
+And a script scans every live transaction for known amounts.
+
+00:02:43.300 --> 00:02:44.550
+It finds none.
+
+00:02:44.900 --> 00:02:49.140
+Calpix. Confidential margin lending on BNB Chain.
+
+00:02:49.140 --> 00:02:52.250
+Open the live run, and sign a loan yourself.

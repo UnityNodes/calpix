@@ -23,21 +23,24 @@ const BUYERS = [
 export function SiteHeader() {
   return (
     <header className="fixed inset-x-0 top-0 z-30 border-b border-white/5 bg-ink/55 backdrop-blur-md">
-      <div className="mx-auto flex max-w-[90rem] items-center justify-between px-6 py-4 md:px-12">
+      <div className="mx-auto flex max-w-[90rem] items-center justify-between gap-3 px-4 py-4 sm:px-6 md:px-12">
         <Brand />
-        <nav className="flex items-center gap-6 text-sm">
-          <a
-            href="#access"
+        <nav className="flex items-center gap-4 text-sm sm:gap-6">
+          <Link href="/demo" className="text-paper/70 hover:text-paper">
+            Demo
+          </Link>
+          <Link
+            href="/#access"
             className="hidden text-paper/70 hover:text-paper sm:inline"
           >
             Who sees what
-          </a>
-          <a
-            href="#for"
+          </Link>
+          <Link
+            href="/#for"
             className="hidden text-paper/70 hover:text-paper sm:inline"
           >
             Who it is for
-          </a>
+          </Link>
           <a
             href="https://github.com/UnityNodes/calpix"
             target="_blank"
@@ -46,7 +49,7 @@ export function SiteHeader() {
           >
             Code
           </a>
-          <Link href="/app" className="cx-btn cx-btn-solid h-10">
+          <Link href="/app" className="cx-btn cx-btn-solid h-10 whitespace-nowrap">
             Open app
           </Link>
         </nav>
@@ -165,40 +168,46 @@ export function SiteSections() {
         </div>
       </section>
 
-      <footer className="border-t border-crease">
-        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-10 text-sm text-dim md:flex-row md:items-center md:justify-between">
-          <Brand />
-          <p>
-            BSC testnet. Encryption by{" "}
-            <a
-              href="https://www.zama.org"
-              target="_blank"
-              rel="noreferrer"
-              className="underline underline-offset-4 hover:text-paper"
-            >
-              Zama Protocol
-            </a>
-            . Testnet tokens only. Code and privacy model on{" "}
-            <a
-              href="https://github.com/UnityNodes/calpix"
-              target="_blank"
-              rel="noreferrer"
-              className="underline underline-offset-4 hover:text-paper"
-            >
-              GitHub
-            </a>
-            .
-          </p>
+      <SiteFooter />
+    </>
+  );
+}
+
+export function SiteFooter() {
+  return (
+    <footer className="border-t border-crease">
+      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-10 text-sm text-dim md:flex-row md:items-center md:justify-between">
+        <Brand />
+        <p>
+          BSC testnet. Encryption by{" "}
           <a
-            href={`${EXPLORER}/address/${ADDR.escrow}`}
+            href="https://www.zama.org"
             target="_blank"
             rel="noreferrer"
-            className="font-mono text-[12px] hover:text-paper"
+            className="underline underline-offset-4 hover:text-paper"
           >
-            {ADDR.escrow}
+            Zama Protocol
           </a>
-        </div>
-      </footer>
-    </>
+          . Testnet tokens only. Code and privacy model on{" "}
+          <a
+            href="https://github.com/UnityNodes/calpix"
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-4 hover:text-paper"
+          >
+            GitHub
+          </a>
+          .
+        </p>
+        <a
+          href={`${EXPLORER}/address/${ADDR.escrow}`}
+          target="_blank"
+          rel="noreferrer"
+          className="font-mono text-[12px] break-all hover:text-paper"
+        >
+          {ADDR.escrow}
+        </a>
+      </div>
+    </footer>
   );
 }
