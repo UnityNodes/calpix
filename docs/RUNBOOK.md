@@ -51,6 +51,8 @@ There is no second oracle yet. That is listed under "Not done yet" in the README
 
 Requesting a check and publishing it are on-chain calls and keep working. Settling needs the KMS signature, so the status cannot move. A published answer must be settled within an hour (`REQUEST_TTL`); after that, request a fresh check, which uses one more check from the hour's budget. Private reads by the parties also go through the relayer and wait for it.
 
+A quieter failure is a backlog: transactions go through and the status page stays green, but new values reach Zama's gateway late and decryption answers "Ciphertext not ready for decryption on the gateway chain". It happened on BSC testnet on 24 December 2026 from about 09:35 UTC. Values that arrived before it kept decrypting. The site watches for this without sending a transaction: `/api/zama` takes up to six values that any app was allowed to read on BSC testnet in roughly the last fifteen minutes, skips the newest minute and a half, and asks the gateway whether they arrived. Half or fewer means `delayed`, and the live run then shows a notice that leads to agreement #2. It reads `unknown`, with no notice, when a source does not answer or there is too little traffic. `ZAMA_GATEWAY_RPC_URL` sets another gateway RPC.
+
 ## A party's key is compromised
 
 | Whose key | What the attacker can do | What it cannot do |

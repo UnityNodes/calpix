@@ -10,6 +10,7 @@ import { publicBit } from "@/components/bit/status-bit";
 import { PublicTimeline } from "@/components/app/public-timeline";
 import { SealedBook } from "@/components/app/sealed-book";
 import { StatusStrip, statusLabel, statusTone } from "@/components/app/status-strip";
+import { ZamaNotice } from "@/components/app/zama-notice";
 import { Numeral } from "@/components/glyphs";
 import { publicClient, readPrice } from "@/lib/chain";
 import { EXPLORER } from "@/lib/config";
@@ -244,6 +245,7 @@ export function LiveRun() {
           </p>
         </div>
       </div>
+      {!over && <ZamaNotice started={run.stage !== null} />}
       <StatusStrip status={status} />
 
       <div className="grid gap-6 lg:grid-cols-2">

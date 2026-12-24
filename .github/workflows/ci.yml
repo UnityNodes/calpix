@@ -57,7 +57,7 @@ jobs:
       - run: npx next typegen
       - run: npx tsc --noEmit -p .
       - run: npx eslint src
-      - run: node --test src/lib/leak.test.ts
+      - run: node --test src/lib/leak.test.ts src/lib/zama-pulse.test.ts
       - run: npm run build
 
   live-run:

@@ -1,6 +1,9 @@
 "use client";
 
 import { BaseError, ContractFunctionRevertedError } from "viem";
+import { isNotReady } from "./zama-pulse";
+
+const NOT_READY = "Zama has not processed this encrypted value yet, so it cannot be decrypted. The value is safe on chain. Try again in a few minutes.";
 
 const FRIENDLY: Record<string, string> = {
   InvalidParty: "One of the addresses is missing or repeats another party.",
@@ -25,6 +28,7 @@ const FRIENDLY: Record<string, string> = {
 };
 
 export function explain(error: unknown) {
+  if (error instanceof Error && isNotReady(error.message)) return NOT_READY;
   if (error instanceof BaseError) {
     const revert = error.walk(
       (e) => e instanceof ContractFunctionRevertedError,
