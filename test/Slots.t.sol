@@ -418,6 +418,17 @@ contract SlotsTest is CalpixFixture {
         _expectStatus(id, CalpixEscrow.Status.Closed);
     }
 
+    function test_maturity_theDueSecondItselfIsStillOnTime() public {
+        uint256 id = _active(60 * BNB);
+        vm.warp(escrow.dueAtOf(id));
+        feed.set(600e8);
+        _withdraw(id, 10 * BNB);
+        assertEq(_collateral(id, borrower), 50 * BNB);
+        vm.prank(lender.addr);
+        escrow.requestCheck(id, CalpixEscrow.Check.Call);
+        assertFalse(_privateBit(id, lender));
+    }
+
     function test_withdraw_isRefusedOnceTheLoanIsPastDue() public {
         uint256 id = _active(60 * BNB);
         (externalEuint64 h, bytes memory proof) = encryptUint64(BNB, address(escrow), borrower.addr);

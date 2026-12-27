@@ -27,7 +27,7 @@ Margin loans the market can't read: a bilateral loan escrow on BNB Chain where t
 |---|---|
 | Use case | [Who it is for](./docs/USE-CASE.md), [Why this needs FHE](#why-this-needs-fhe), [A cap on total borrowing](#a-cap-on-total-borrowing-across-lenders): a check across lenders that nobody has to be trusted with |
 | Confidentiality design | [PRIVACY.md](./PRIVACY.md): 15 threats; each one the contract can stop names its test, and the two it cannot (metadata, wrapping) are stated as limits; `test_probe_aLenderWhoActsRevealsTheCallPriceOnlyAtTheCrossing` measures what an outsider can still infer; CI scans 71 live escrow transactions for 18 known amounts and finds none ([`scripts/scan-plaintext.mjs`](./scripts/scan-plaintext.mjs)); the [Leak Lab](https://calpix.unitynodes.com/app/leak) replays that probe in the browser |
-| Functionality | 142 tests in CI; seven agreements run end to end by script on BSC testnet through Zama's relayer and KMS, every transaction in [docs/RUNS.md](./docs/RUNS.md); a [live run](https://calpix.unitynodes.com/app/live) in which any visitor's browser holds both keys and signs a loan through to a repayment or a liquidation |
+| Functionality | 143 tests in CI; seven agreements run end to end by script on BSC testnet through Zama's relayer and KMS, every transaction in [docs/RUNS.md](./docs/RUNS.md); a [live run](https://calpix.unitynodes.com/app/live) in which any visitor's browser holds both keys and signs a loan through to a repayment or a liquidation |
 | UX | [Live run](https://calpix.unitynodes.com/app/live): the whole loan in seven buttons with no wallet extension, encrypted and signed in the visitor's own browser; [the app](https://calpix.unitynodes.com/app) for your own wallet; agreement pages readable without a wallet, with a public timeline |
 | Mainnet readiness | [Path to mainnet](#path-to-mainnet), [Cost](./docs/COSTS.md), [Known limits](#known-limits), [`docs/slither.txt`](./docs/slither.txt), [SECURITY.md](./SECURITY.md) |
 
@@ -129,7 +129,7 @@ Every transaction, with ratios and links, is in [docs/RUNS.md](./docs/RUNS.md). 
 
 ## Run it
 
-Needs Foundry 1.7.1 (the version CI pins) and Node 22. The first compile takes three to seven minutes and about 4 GB of RAM, because `via_ir` compiles Zama's host contracts for the tests; after that the 142 tests run in seconds.
+Needs Foundry 1.7.1 (the version CI pins) and Node 22. The first compile takes three to seven minutes and about 4 GB of RAM, because `via_ir` compiles Zama's host contracts for the tests; after that the 143 tests run in seconds.
 
 ```bash
 npm ci
