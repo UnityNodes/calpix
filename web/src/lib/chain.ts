@@ -1,19 +1,18 @@
-import { createPublicClient, fallback, http, type Address } from "viem";
+import { createPublicClient, type Address } from "viem";
 import { bscTestnet } from "viem/chains";
 import { createConfig } from "wagmi";
 import { injected } from "wagmi/connectors";
 import { escrowAbi } from "./escrow-abi";
 import { demoFeedsAbi, feedAbi } from "./abi";
 import { ADDR, RPC_URLS } from "./config";
+import { transportFor } from "./rpc";
 
-const transport = () => fallback(RPC_URLS.map((url) => http(url, { retryCount: 1, timeout: 12_000 })), { rank: false });
-
-export const publicClient = createPublicClient({ chain: bscTestnet, transport: transport(), batch: { multicall: true } });
+export const publicClient = createPublicClient({ chain: bscTestnet, transport: transportFor(RPC_URLS), batch: { multicall: true } });
 
 export const wagmiConfig = createConfig({
   chains: [bscTestnet],
   connectors: [injected()],
-  transports: { [bscTestnet.id]: transport() },
+  transports: { [bscTestnet.id]: transportFor(RPC_URLS) },
   ssr: true,
 });
 

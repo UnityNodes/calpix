@@ -4,7 +4,7 @@
 
 Margin loans the market can't read: a bilateral loan escrow on BNB Chain where the amounts and the liquidation line stay encrypted with Zama FHE, and the contract still runs the margin call and the liquidation.
 
-[Demo video, 2:53](https://calpix.unitynodes.com/demo) · [Live run, no wallet](https://calpix.unitynodes.com/app/live) · [Leak Lab](https://calpix.unitynodes.com/app/leak) · [App](https://calpix.unitynodes.com/app) · [Site](https://calpix.unitynodes.com) · [Contract on BSC testnet](https://testnet.bscscan.com/address/0x92207D19523E8241c7B1eAcA210FfA191b6022EA) · [Privacy model](./PRIVACY.md) · [Live runs](./docs/RUNS.md)
+[Demo video, 2:53](https://calpix.unitynodes.com/demo) · [Live run, no wallet](https://calpix.unitynodes.com/app/live) · [Leak Lab](https://calpix.unitynodes.com/app/leak) · [App](https://calpix.unitynodes.com/app) · [Site](https://calpix.unitynodes.com) · [Contract on BSC testnet](https://testnet.bscscan.com/address/0x67522163A92c5b3855c5a4d18ceBA4C69a9eF6f6) · [Privacy model](./PRIVACY.md) · [Live runs](./docs/RUNS.md)
 
 - **What is encrypted.** Principal, fee, collateral, debt and the opening, call and liquidation lines. Only the lender, the borrower and an auditor the borrower accepts can decrypt them.
 - **What the chain learns.** The status of the loan, never an amount. A check of the lines stays sealed between the parties; one bit goes public only when the status has to move.
@@ -27,7 +27,7 @@ Margin loans the market can't read: a bilateral loan escrow on BNB Chain where t
 |---|---|
 | Use case | [Who it is for](./docs/USE-CASE.md), [Why this needs FHE](#why-this-needs-fhe), [A cap on total borrowing](#a-cap-on-total-borrowing-across-lenders): a check across lenders that nobody has to be trusted with |
 | Confidentiality design | [PRIVACY.md](./PRIVACY.md): 15 threats; each one the contract can stop names its test, and the two it cannot (metadata, wrapping) are stated as limits; `test_probe_aLenderWhoActsRevealsTheCallPriceOnlyAtTheCrossing` measures what an outsider can still infer; CI scans 71 live escrow transactions for 18 known amounts and finds none ([`scripts/scan-plaintext.mjs`](./scripts/scan-plaintext.mjs)); the [Leak Lab](https://calpix.unitynodes.com/app/leak) replays that probe in the browser |
-| Functionality | 143 tests in CI; seven agreements run end to end by script on BSC testnet through Zama's relayer and KMS, every transaction in [docs/RUNS.md](./docs/RUNS.md); a [live run](https://calpix.unitynodes.com/app/live) in which any visitor's browser holds both keys and signs a loan through to a repayment or a liquidation |
+| Functionality | 143 tests in CI; six agreements run end to end by script on BSC testnet through Zama's relayer and KMS, every transaction in [docs/RUNS.md](./docs/RUNS.md); a [live run](https://calpix.unitynodes.com/app/live) in which any visitor's browser holds both keys and signs a loan through to a repayment or a liquidation |
 | UX | [Live run](https://calpix.unitynodes.com/app/live): the whole loan in seven buttons with no wallet extension, encrypted and signed in the visitor's own browser; [the app](https://calpix.unitynodes.com/app) for your own wallet; agreement pages readable without a wallet, with a public timeline |
 | Mainnet readiness | [Path to mainnet](#path-to-mainnet), [Cost](./docs/COSTS.md), [Known limits](#known-limits), [`docs/slither.txt`](./docs/slither.txt), [SECURITY.md](./SECURITY.md) |
 
@@ -108,22 +108,22 @@ That does not make silence meaningless. If the lender always acts, a loan that i
 
 | Contract | Address |
 |---|---|
-| CalpixEscrow | [`0x92207D19523E8241c7B1eAcA210FfA191b6022EA`](https://testnet.bscscan.com/address/0x92207D19523E8241c7B1eAcA210FfA191b6022EA) |
+| CalpixEscrow | [`0x67522163A92c5b3855c5a4d18ceBA4C69a9eF6f6`](https://testnet.bscscan.com/address/0x67522163A92c5b3855c5a4d18ceBA4C69a9eF6f6) |
 | ConfidentialWBNB (cWBNB, ERC-7984 wrapper over WBNB) | [`0x3E20Aa224A3d17317B5D81f669CA7387D2fb4730`](https://testnet.bscscan.com/address/0x3E20Aa224A3d17317B5D81f669CA7387D2fb4730) |
 | Zama cUSDCMock, the debt token | [`0xbD875FBC6048461f703691793049Da082CeF9e78`](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) |
 | Chainlink BNB/USD | [`0x2514895c72f50D8bd4B4F9b1110F0D6bD2c97526`](https://testnet.bscscan.com/address/0x2514895c72f50D8bd4B4F9b1110F0D6bD2c97526) |
 | DemoFeeds, gives each user a price feed they own, for the demo | [`0x1a162E281d63c00e1dD6E96EF7B0Bd860680c55B`](https://testnet.bscscan.com/address/0x1a162E281d63c00e1dD6E96EF7B0Bd860680c55B) |
 
-Both contracts are verified on Sourcify: [CalpixEscrow](https://repo.sourcify.dev/97/0x92207D19523E8241c7B1eAcA210FfA191b6022EA), [DemoFeeds](https://repo.sourcify.dev/97/0x1a162E281d63c00e1dD6E96EF7B0Bd860680c55B). Every agreement below ran through Zama's relayer and KMS, and anyone can decrypt its terms in the app as the public demo auditor.
+Both contracts are verified on Sourcify: [CalpixEscrow](https://repo.sourcify.dev/97/0x67522163A92c5b3855c5a4d18ceBA4C69a9eF6f6), [DemoFeeds](https://repo.sourcify.dev/97/0x1a162E281d63c00e1dD6E96EF7B0Bd860680c55B). Every agreement below ran through Zama's relayer and KMS, and anyone can decrypt its terms in the app as the public demo auditor.
 
 | Agreement | What it shows | Log |
 |---|---|---|
-| [#1](https://calpix.unitynodes.com/app/a/1) | Draw, sealed routine check, repay, close | [e2e](./deployments/e2e-bsc-testnet-2026-12-23-v6.log) |
-| [#2](https://calpix.unitynodes.com/app/a/2) | Margin call, a zero top-up that does not erase it, cure, second call, liquidation: the lender receives exactly 0.022563 cWBNB | [e2e-liquidation](./deployments/e2e-liquidation-bsc-testnet-2026-12-23-v6.log) |
-| [#3](https://calpix.unitynodes.com/app/a/3), [#4](https://calpix.unitynodes.com/app/a/4), [#5](https://calpix.unitynodes.com/app/a/5) | Two lenders and a cap on total borrowing | [e2e-covenant](./deployments/e2e-covenant-bsc-testnet-2026-12-23-v6.log) |
-| [#6](https://calpix.unitynodes.com/app/a/6) | The keeper takes a loan from a routine check to liquidation with nobody pressing a button | [e2e-keeper](./deployments/e2e-keeper-bsc-testnet-2026-12-23-v6.log) |
+| [#1](https://calpix.unitynodes.com/app/a/1) | Draw, sealed routine check, repay, close | [e2e](./deployments/e2e-bsc-testnet-2026-12-27-v7.log) |
+| [#2](https://calpix.unitynodes.com/app/a/2) | Margin call, a zero top-up that does not erase it, cure, second call, liquidation: the lender receives exactly 0.022563 cWBNB | [e2e-liquidation](./deployments/e2e-liquidation-bsc-testnet-2026-12-27-v7.log) |
+| [#3](https://calpix.unitynodes.com/app/a/3), [#4](https://calpix.unitynodes.com/app/a/4), [#5](https://calpix.unitynodes.com/app/a/5) | Two lenders and a cap on total borrowing | [e2e-covenant](./deployments/e2e-covenant-bsc-testnet-2026-12-27-v7.log) |
+| [#6](https://calpix.unitynodes.com/app/a/6) | The keeper takes a loan from a routine check to liquidation with nobody pressing a button | [e2e-keeper](./deployments/e2e-keeper-bsc-testnet-2026-12-27-v7.log) |
 
-Agreement #19 is one more scripted run, made after `ops/` moved to the current Zama SDK. The other agreements from #12 on are opened by visitors through the [live run](https://calpix.unitynodes.com/app/live). The browser makes the lender and borrower keys, mints and wraps its own test tokens, and signs every step; [`ops/live.mjs`](./ops/live.mjs) is a faucet that sends each pair of fresh addresses test BNB for gas and nothing else. The demo auditor is named in the terms so an outsider can decrypt each step too. Agreements #7 to #11 come from an earlier version in which two wallets on our server signed.
+The agreements from #7 on are opened by visitors through the [live run](https://calpix.unitynodes.com/app/live). The browser makes the lender and borrower keys, mints and wraps its own test tokens, and signs every step; [`ops/live.mjs`](./ops/live.mjs) is a faucet that sends each pair of fresh addresses test BNB for gas and nothing else. The demo auditor is named in the terms so an outsider can decrypt each step too.
 
 Every transaction, with ratios and links, is in [docs/RUNS.md](./docs/RUNS.md). Gas and FHE cost are in [docs/COSTS.md](./docs/COSTS.md).
 

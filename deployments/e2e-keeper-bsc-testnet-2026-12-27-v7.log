@@ -1,0 +1,52 @@
+18:36:11 demo price → $600          0xcc44b0e4bfc1cee6ffad90b9f672ecd701537f0ac6b2e5ef4bdb9d8d9998b218 gas 35062
+18:36:27 open (demo feed, 120 s cure) 0xd42926343728e05f9730fc7ee01ffeae898e2f96f4831b3c5d2bd11120283b79 gas 1523364
+18:36:27 agreement #6: $10 against 0.03 cWBNB; from here on nobody presses a button, the keeper acts for the lender
+18:36:33 accept (bound to terms hash) 0x067ad6723d87ce9cef82be2c571ec6593527496a1c523331d0c2e1257d2ff69e gas 326030
+18:36:45 postCollateral             0x570eb2ae616828f3d2a0dd34b965904c7043e5ec20544c2741a0b201afe65395 gas 740093
+18:36:51 draw                       0x077dc09e0f58d3db2f6f01602ac9d1baeb0dcc6d338dfdf8f567b15b2b3836cf gas 970569
+18:36:51 status Active
+18:37:05 debt after the draw, read by the borrower: 10100000
+18:37:05 --- keeper round for #6 ---
+    keeper | 18:37:06 keeper for lender 0x750a2A101026e9329C8fe77d3c7752F9B4555ec5, every 0 s per agreement, agreement #6 only
+    keeper | 18:37:06 1 open agreement(s) of this lender
+    keeper | 18:37:07 #6: Active, routine sealed check
+    keeper | 18:37:12 requestCheck(Call)         0x87882b9476f44b5fe096fd3da33aade805cb67cd8e2f472b9e1c3f8fa77fcdf8 gas 470759
+    keeper | 18:37:25 sealed bit = false, read by 0x750a2A only (12383 ms)
+    keeper | 18:37:25 nothing to act on, the bit stays sealed and status stays Active
+    keeper | 18:37:25 #6: status Active
+    keeper | 18:37:26 status Active
+18:37:31 demo price → $470          0xb352ba43d2982386f930668c7843a8ad4bd95879c2952b5d6f2d2ffa4fa30d87 gas 37862
+18:37:31 --- keeper round for #6 ---
+    keeper | 18:37:32 keeper for lender 0x750a2A101026e9329C8fe77d3c7752F9B4555ec5, every 0 s per agreement, agreement #6 only
+    keeper | 18:37:33 1 open agreement(s) of this lender
+    keeper | 18:37:33 #6: Active, routine sealed check
+    keeper | 18:37:39 requestCheck(Call)         0x7ef5e5c7847f0271c45dd70a7ba1ef4dc7898b03c834980d88313e54a2b9ebbd gas 419209
+    keeper | 18:37:51 sealed bit = true, read by 0x750a2A only (12369 ms)
+    keeper | 18:37:57 publish                    0xcd81e3ea1fbcf42b43edd7f2ce046dac6987c38d2fd1c420bbd1e2d42412309a gas 91125
+    keeper | 18:38:00 public bit = true (2678 ms via relayer)
+    keeper | 18:38:05 settle                     0xc6bfe9f05f0a3b9fd4ee5b23f6ec07a555d3854169cf63603023ed6b22a0d7f3 gas 408934
+    keeper | 18:38:05 #6: status MarginCall
+    keeper | 18:38:06 status MarginCall
+18:38:06 borrower does not top up; waiting 125 s for the cure window
+18:40:17 demo price → $470          0x07b35634b827be2350b4b884286e23862de19655a444fc34c7598678a3eb157e gas 35062
+18:40:17 --- keeper round for #6 ---
+    keeper | 18:40:17 keeper for lender 0x750a2A101026e9329C8fe77d3c7752F9B4555ec5, every 0 s per agreement, agreement #6 only
+    keeper | 18:40:18 1 open agreement(s) of this lender
+    keeper | 18:40:19 #6: cure window closed, checking again
+    keeper | 18:40:24 requestCheck(Call)         0x6a91f3377b8dca07e158f9fbfbf2fbc8ce277993156de38a2193da2c10586fe6 gas 453409
+    keeper | 18:40:37 sealed bit = true, read by 0x750a2A only (12371 ms)
+    keeper | 18:40:42 publish                    0xc342f2b95d4fb61d2a9814b544655954bda206d353e65bec332c2cb2b69f418d gas 91125
+    keeper | 18:40:45 public bit = true (2653 ms via relayer)
+    keeper | 18:40:51 settle                     0x5264d03e1f32c30b09288be662c395b4e6b96b4602441e9ad6eefb62afc7e852 gas 389479
+    keeper | 18:40:51 #6: status Liquidatable
+    keeper | 18:40:51 status Liquidatable
+18:40:51 --- keeper round for #6 ---
+    keeper | 18:40:52 keeper for lender 0x750a2A101026e9329C8fe77d3c7752F9B4555ec5, every 0 s per agreement, agreement #6 only
+    keeper | 18:40:52 1 open agreement(s) of this lender
+    keeper | 18:40:53 #6: Liquidatable, liquidating
+    keeper | 18:40:58 liquidate                  0xa1e61cf5e42c5f0c1397d90ac695ffd30621fa358d5398b6448bb1e99ee2a8e4 gas 693704
+    keeper | 18:41:14 public bit = true (15927 ms via relayer)
+    keeper | 18:41:20 settleSeize                0x092694552f7598283ce02ac493574a2e9defdfe676f12dbb7211799a0c87b670 gas 1350940
+    keeper | 18:41:20 #6: status Liquidated
+    keeper | 18:41:21 status Liquidated
+18:41:21 KEEPER E2E OK

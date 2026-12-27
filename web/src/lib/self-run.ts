@@ -9,6 +9,7 @@ import { ADDR, DEMO_AUDITOR, NO_CAP } from "./config";
 import { escrowAbi } from "./escrow-abi";
 import { encrypt64With, localWallet, revealBit, unseal } from "./fhe";
 import { short } from "./format";
+import { whileNodesBusy } from "./rpc";
 
 export type Action = "wallets" | "start" | "fund" | "check" | "drop" | "topup" | "lapse" | "repay";
 export type Stage = null | "ready" | "open" | "active" | "checked" | "called" | "cured" | "closed" | "liquidated";
@@ -69,6 +70,8 @@ export const EMPTY: Run = { keys: null, stage: null, id: null, feed: null, pool:
 
 const escrow = { address: ADDR.escrow, abi: escrowAbi as Abi } as const;
 const nonces = new Map<string, number>();
+const BUSY_TRIES = 8;
+const BUSY_PAUSE_MS = 2_500;
 const seconds = (since: number) => ((Date.now() - since) / 1000).toFixed(1);
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -101,7 +104,7 @@ function send(wallet: WalletClient, call: Call) {
     const known = nonces.get(account.address);
     const nonce = known ?? (await publicClient.getTransactionCount({ address: account.address, blockTag: "pending" }));
     try {
-      const hash = await wallet.writeContract({ ...call, account, chain: bscTestnet, gasPrice: GAS_PRICE, nonce } as never);
+      const hash = await whileNodesBusy(() => wallet.writeContract({ ...call, account, chain: bscTestnet, gasPrice: GAS_PRICE, nonce } as never), BUSY_TRIES, BUSY_PAUSE_MS);
       nonces.set(account.address, nonce + 1);
       const receipt = await publicClient.waitForTransactionReceipt({ hash, pollingInterval: RECEIPT_POLL_MS, timeout: RECEIPT_TIMEOUT_MS });
       if (receipt.status !== "success") throw new Error(`${call.functionName} reverted`);

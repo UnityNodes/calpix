@@ -4,11 +4,12 @@ import { ZamaSDK } from "@zama-fhe/sdk";
 import { bscTestnet as bscFhe, type FheChain } from "@zama-fhe/sdk/chains";
 import { createConfig } from "@zama-fhe/sdk/viem";
 import { web } from "@zama-fhe/sdk/web";
-import { createWalletClient, custom, http, type EIP1193Provider, type WalletClient } from "viem";
+import { createWalletClient, custom, type EIP1193Provider, type WalletClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 import { publicClient } from "./chain";
-import { ADDR, DEMO_AUDITOR, RPC_URL } from "./config";
+import { ADDR, DEMO_AUDITOR, RPC_URL, RPC_URLS } from "./config";
+import { transportFor } from "./rpc";
 
 declare global {
   interface Window {
@@ -56,7 +57,7 @@ export function encrypt64(user: `0x${string}`, values: bigint[]) {
 }
 
 export function localWallet(key: `0x${string}`) {
-  return createWalletClient({ account: privateKeyToAccount(key), chain: bscTestnet, transport: http(RPC_URL) });
+  return createWalletClient({ account: privateKeyToAccount(key), chain: bscTestnet, transport: transportFor(RPC_URLS) });
 }
 
 export function demoAuditorWallet() {

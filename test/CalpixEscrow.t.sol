@@ -1035,8 +1035,11 @@ contract CalpixEscrowTest is CalpixFixture {
         _check(id, CalpixEscrow.Check.Liquidation);
         vm.prank(lender.addr);
         escrow.liquidate(id);
-        console2.log("HCU liquidation bit", getHCU(escrow.pendingResult(id, lender.addr)));
+        (, ebool stillShort) = escrow.seizingOf(id);
+        uint256 seizeHcu = getHCU(stillShort);
+        console2.log("HCU liquidation bit", seizeHcu);
         assertGt(checkHcu, 0);
+        assertGt(seizeHcu, 0);
     }
 
     function test_probe_aLenderCannotTestTheTotalWithoutTheBorrowerAcceptingAndDrawing() public {

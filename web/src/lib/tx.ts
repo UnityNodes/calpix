@@ -2,8 +2,11 @@
 
 import { BaseError, ContractFunctionRevertedError } from "viem";
 import { isNotReady } from "./zama-pulse";
+import { isNodeBusy } from "./rpc";
 
 const NOT_READY = "Zama has not processed this encrypted value yet, so it cannot be decrypted. The value is safe on chain. Try again in a few minutes.";
+
+const NODE_BUSY = "BSC testnet has too many transactions waiting right now and refused this one. Nothing was sent. Try again in a minute.";
 
 const FRIENDLY: Record<string, string> = {
   InvalidParty: "One of the addresses is missing or repeats another party.",
@@ -34,6 +37,7 @@ const FRIENDLY: Record<string, string> = {
 
 export function explain(error: unknown) {
   if (error instanceof Error && isNotReady(error.message)) return NOT_READY;
+  if (isNodeBusy(error)) return NODE_BUSY;
   if (error instanceof BaseError) {
     const revert = error.walk(
       (e) => e instanceof ContractFunctionRevertedError,
