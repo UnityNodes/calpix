@@ -13,7 +13,9 @@ contract Deploy is Script {
         require(block.chainid == 97, "BSC testnet only");
         vm.startBroadcast(vm.envUint("DEPLOYER_PRIVATE_KEY"));
         cwbnb = new ConfidentialWBNB(IERC20(WBNB));
-        escrow = new CalpixEscrow();
+        address[] memory tokens = new address[](2);
+        (tokens[0], tokens[1]) = (address(cwbnb), vm.envAddress("DEBT_TOKEN"));
+        escrow = new CalpixEscrow(tokens);
         vm.stopBroadcast();
         console2.log("ConfidentialWBNB", address(cwbnb));
         console2.log("CalpixEscrow", address(escrow));

@@ -1,6 +1,6 @@
 # Calpix privacy model
 
-What the contract hides, what it shows, who can see what, and which attacks it does and does not stop. Every claim the contract enforces names the test or log that backs it; what it cannot stop is stated as a limit. Contract: [`src/CalpixEscrow.sol`](./src/CalpixEscrow.sol). Tests: [`test/CalpixEscrow.t.sol`](./test/CalpixEscrow.t.sol).
+What the contract hides, what it shows, who can see what, and which attacks it does and does not stop. Every claim the contract enforces names the test or log that backs it; what it cannot stop is stated as a limit. Contract: [`src/CalpixEscrow.sol`](./src/CalpixEscrow.sol). Tests: [`test/`](./test).
 
 ## Actors
 
@@ -15,7 +15,7 @@ What the contract hides, what it shows, who can see what, and which attacks it d
 
 ## What is hidden
 
-Principal, the fee, collateral, debt, the opening, call and liquidation ratios, and the result of every routine check. All are `euint64` or `ebool` handles, shared with `FHE.allow` only to the lender, the borrower and an active auditor (`_share`, `_setPending`). The seized and refunded amounts stay with the contract: the lender sees what it received in its own token balance, the borrower sees its refund the same way, and nobody else gets a handle.
+Principal, the fee, collateral, debt, the opening, call and liquidation ratios, and the result of every routine check. All are `euint64` or `ebool` handles, shared with `FHE.allow` only to the lender, the borrower and an active auditor (`_share`, `_shareBit`). The seized and refunded amounts stay with the contract: the lender sees what it received in its own token balance, the borrower sees its refund the same way, and nobody else gets a handle.
 
 Tests: `test_stranger_cannotReadBook`, `test_auditor_canReadBook`, `test_sealedCheck_onlyPartiesCanReadTheBit`.
 
@@ -36,7 +36,9 @@ Tests: `test_stranger_cannotReadBook`, `test_auditor_canReadBook`, `test_sealedC
 
 If each check published its bit, anyone could line the bits up against the public price. `test_probe_publishedBitsBracketTheCallPrice` shows it: 31 published checks from $700 down to $400 bracket the call price between $500 and $510.
 
-Mitigation: a check result is sealed to the parties (`requestCheck` does not make it publicly decryptable). A party calls `publish` only when the result changes the status. `test_probe_sealedBitsLeaveTheCallPriceUnknown` runs the same 31 checks and learns nothing. `test_sealedCheck_publicTranscriptIsTheSameWhetherCoveredOrShort` shows the events of a sealed check have the same shape and size whether the loan is covered or short, and the encrypted comparison takes the same path for either answer.
+Mitigation: a check result is sealed to the parties (`requestCheck` does not make it publicly decryptable). A party calls `publish` only when the result changes the status. `test_sealedCheck_publicTranscriptIsTheSameWhetherCoveredOrShort` shows the events of a sealed check have the same shape and size whether the loan is covered or short, and the encrypted comparison takes the same path for either answer.
+
+What sealing does not do: it does not make silence meaningless. A lender that always acts publishes every short answer, so a loan that stays Active at price P tells an outsider the call price is not above P. This does not depend on the check transaction: the status alone says it. `test_probe_aLenderWhoActsRevealsTheCallPriceOnlyAtTheCrossing` measures it. While the price falls, the outsider has a ceiling that follows the price down and no floor; once the margin call lands, the same $500 to $510 window as with public bits. Only against a lender that never acts do 31 sealed answers give nothing (`test_probe_sealedBitsLeaveTheCallPriceUnknown`). The gain over a public loan is that nobody can read the line in advance: it shows when it is crossed, not before, and without the size behind it.
 
 Residual, stated in full. Each public status move is one inequality that anyone can write down. A margin call at feed price P says "collateral × P / debt was under the call line". A cure says the opposite at its price. A move to Liquidatable without a window says the ratio was under the liquidation line. The observer does not know collateral, debt or either line, so one move fixes none of them. But if the book did not change between two moves, the two prices bracket the call price of that book, exactly as in the probe test. A loan that goes call, cure by price recovery, call again gives a tighter bracket each time. What stays hidden even then: the size of the loan, the size of the collateral, the lines themselves, and so how much would be sold in a liquidation.
 
@@ -46,39 +48,45 @@ A party can publish a result that changes nothing, for example "covered". That r
 
 ### 3. A stale result is used later
 
-A sealed result must be published within 15 minutes of the check (`SEAL_TTL`, `test_publish_rejectsAStaleSealedResult`) and settled within an hour of publishing (`REQUEST_TTL`, `test_settle_rejectsExpiredRequest`).
+A sealed result must be published within 15 minutes of the check (`SEAL_TTL`, `test_publish_rejectsAStaleSealedResult`) and settled within an hour of the request (`REQUEST_TTL`, `test_settle_rejectsExpiredRequest`, `test_slots_anAnswerExpiresAnHourAfterTheRequestNotThePublish`).
+
+The lender and the borrower can each have an answer waiting, so the contract numbers the requests. A "covered" answer older than a settled "short" one cannot clear it, and a "short" answer older than a settled "covered" one cannot bring the call back (`test_slots_anOlderCoveredAnswerCannotUndoANewerMarginCall`, `test_slots_anOlderShortAnswerCannotUndoANewerCure`).
 
 A change to collateral or debt does not cancel a check. An earlier version did cancel, and the borrower could then erase every check with a top-up of zero, which is indistinguishable from a real one on chain. `test_zeroTopUp_cannotCancelAPublishedCheck` and `test_zeroTopUp_cannotCancelASealedCheck` hold that door shut, and the liquidation run on BSC testnet tries it twice before the margin call lands.
 
-The cost: a "short" computed before a real top-up can still be settled after it and open a margin call the book no longer deserves. No funds move on that result. The borrower asks for a fresh check and the status returns to Active (`test_realTopUp_afterAStaleShortCheckIsCuredByAFreshOne`). A seizure never runs on an old answer: `liquidate` recomputes "still short?" at that moment, and while that one request is live the borrower's book is frozen.
+The cost: a "short" computed before a real top-up can still be settled after it and open a margin call the book no longer deserves. No funds move on that result. The borrower asks for a fresh check and the status returns to Active (`test_realTopUp_afterAStaleShortCheckIsCuredByAFreshOne`). A seizure never runs on an old answer: `liquidate` recomputes "still short?" at that moment, and while that one request is live the borrower's book is frozen and no other answer can be settled (`test_seizure_freezesTheBookAndTheChecksWhileItIsLive`). If Zama's KMS does not answer within the hour, the request expires and the borrower has at least an hour to top up, repay or check before the lender can start another (`SEIZE_RETRY_AFTER`, `test_seizure_expiresAndLetsTheBorrowerBackIn`, `test_seizure_anUnansweredOneGivesTheBorrowerAnHourBeforeTheNext`).
+
+One thing remains. A borrower that was really covered for a moment can hold that answer for up to an hour and settle it just before the lender's newer "short" one. The loan then starts a new cure window instead of becoming liquidatable. It buys at most one window per check that truly came back covered (`test_slots_aHeldCoveredAnswerBuysAtMostOneNewCureWindow`).
 
 ### 3a. A party parks a check to block the other
 
-Only one check is pending at a time. For five minutes (`CHECK_HOLD`) the other party cannot replace it, so a result that is about to be settled cannot be swapped away. The five minutes count from the request, and again from the publish, so a result published late is still held (`test_hold_aLatePublishStillHoldsTheSlotForFiveMinutes`). After five minutes either of the two can replace it (`test_requestCheck_otherPartyCannotReplaceAFreshCheck`, `test_requestCheck_parkedCheckHoldsTheSlotForFiveMinutesOnly`). A parked check never blocks the seizure itself (`test_liquidate_cannotBeBlockedByAParkedCheck`), and the borrower's close request sits in its own slot (`test_closeRequest_cannotBlockTheLendersCheckOrLiquidation`).
+The lender and the borrower each have their own pending check, and the seizure and the close request have theirs. Neither party can replace, delay or publish the other's (`test_slots_aBorrowerCannotKeepTheLenderFromCallingAMaturedLoan`, `test_slots_aLenderCannotKeepTheBorrowerFromCuring`, `test_slots_aPartyPublishesOnlyItsOwnCheck`, `test_closeRequest_cannotBlockTheLendersCheckOrLiquidation`).
+
+An earlier version had one shared slot with a five-minute hold. A borrower could renew that hold all hour and keep the lender from ever calling a matured loan. An internal review found it on 27 December 2026; separate slots replaced it.
 
 ### 3b. The lender changes the terms before the borrower accepts
 
-The lender picks the tokens, the feed and the sealed numbers. `accept` takes a hash over all of them, including the five ciphertext handles and the proposed auditor, and reverts if anything differs from what the borrower read (`test_accept_rejectsTermsTheBorrowerDidNotSee`). `acceptAuditor` names the auditor and the end of the mandate for the same reason (`test_auditor_needsBorrowerConsent`). The contract has no allowlist: the borrower has to look at the token and feed addresses, and the app shows who owns a demo feed.
+The lender picks the tokens, the feed and the sealed numbers. `accept` takes a hash over all of them, including the six ciphertext handles and the proposed auditor, and reverts if anything differs from what the borrower read (`test_accept_rejectsTermsTheBorrowerDidNotSee`). `acceptAuditor` names the auditor and the end of the mandate for the same reason (`test_auditor_needsBorrowerConsent`). The tokens must be on the list fixed when the contract was deployed (threat 15). The feed is free: the borrower has to look at its address, and the app shows who owns a demo feed.
 
 ### 4. A forged or replayed decryption
 
-`settle` verifies the KMS signatures with `FHE.checkSignatures` against the stored handle and deletes the pending check before acting. Tests: `test_settle_rejectsForgedResult`, `test_settle_rejectsReplay`, `test_sealedCheck_cannotBeSettledUntilPublished`.
+`settle` verifies the KMS signatures with `FHE.checkSignatures` against the stored handle and deletes the pending check before acting. Tests: `test_settle_rejectsForgedResult`, `test_settle_rejectsReplay`, `test_sealedCheck_cannotBeSettledUntilPublished`, `test_seizure_rejectsAForgedAnswer`, `test_close_rejectsAForgedOrExpiredAnswer`.
 
 ### 5. The lender liquidates a loan that recovered
 
-`liquidate` needs status Liquidatable. Two published, signed bits can set it: "short at the call line" once the cure window has run out, or "short at the liquidation line", which skips the window (`test_liquidationCheck_belowLiquidationLineSkipsCureWindow`). A borrower in Liquidatable can still top up and ask for a call check that returns the loan to Active (`test_liquidatable_borrowerCanTopUpAndReturnToActive`). At execution it recomputes "still short?" on ciphertexts, against the line that applies: the call line once a cure window has run out, the liquidation line otherwise. It publishes that bit, and `settle` seizes only if it is true. If it is false the agreement returns to Active, or to its margin call when a cure window is still open. So a single dip under the liquidation line does not leave the lender a standing right to seize after the price recovers (`test_liquidate_aTouchOfTheLiquidationLineDoesNotSeizeOnceThePriceIsBackAboveIt`, `test_liquidate_aTouchDuringAMarginCallKeepsTheCureWindow`).
+`liquidate` needs status Liquidatable. Two published, signed bits can set it: "short at the call line" once the cure window has run out, or "short at the liquidation line", which skips the window (`test_liquidationCheck_belowLiquidationLineSkipsCureWindow`). A borrower in Liquidatable can still top up and ask for a call check that returns the loan to Active (`test_liquidatable_borrowerCanTopUpAndReturnToActive`). At execution it recomputes "still short?" on ciphertexts, against the line that applies: the call line once a cure window has run out, the liquidation line otherwise. It publishes that bit, and `settleSeize` seizes only if it is true. If it is false the agreement returns to Active. When only the liquidation line was tested during a margin call, it goes back to that margin call with the same deadline (`test_seizure_abortedAtTheLiquidationLineKeepsTheMarginCall`). So a single dip under the liquidation line does not leave the lender a standing right to seize after the price recovers (`test_liquidate_aTouchOfTheLiquidationLineDoesNotSeizeOnceThePriceIsBackAboveIt`, `test_liquidate_aTouchDuringAMarginCallKeepsTheCureWindow`).
 
 ### 6. The borrower takes out collateral below the ratio
 
-`withdrawCollateral` releases the amount only if what remains still covers the opening ratio, and only if the borrower holds that much; otherwise it releases zero without reverting, so outsiders cannot tell. Tests: `test_withdraw_releasesExcessButNeverBelowInitialRatio`, `test_withdraw_moreThanHeldReleasesNothing`.
+`withdrawCollateral` releases the amount only if what remains still covers the opening ratio, and only if the borrower holds that much; otherwise it releases zero without reverting, so outsiders cannot tell. It also releases zero while the borrower is over that loan's cap, and reverts after the due date, when only repaying and closing returns collateral. Tests: `test_withdraw_releasesExcessButNeverBelowInitialRatio`, `test_withdraw_moreThanHeldReleasesNothing`, `test_withdraw_releasesNothingWhileTheBorrowerIsOverTheCap`, `test_withdraw_isRefusedOnceTheLoanIsPastDue`.
 
 ### 7. Overflow in encrypted arithmetic
 
-Ratio checks multiply in `euint128` (collateral × price × 10 000 against debt × 1e8 × ratio). The principal is capped at 2^62 units and the fee at the principal, so their sum cannot wrap. Token decimals may differ by at most five places and are scaled in the clear (`test_decimals_eightDecimalCollateralIsPricedLikeSixDecimal`, `test_decimals_rejectsAGapTheMathCannotHold`). Ratios are clamped at open to 10 000 % and ordered so that liquidation ≤ call ≤ open (`test_open_clampsThresholdsSoCallAndLiquidationNeverExceedInitial`). Repaying more than the debt is capped (`test_repay_overpaymentIsCappedAtDebt`).
+Ratio checks multiply in `euint128` (collateral × price × 10 000 against debt × 1e8 × ratio). The principal is capped at 2^62 units and the fee at the principal, so their sum cannot wrap (`test_open_capsPrincipalAndFee`). Token decimals may differ by at most five places and are scaled in the clear (`test_decimals_eightDecimalCollateralIsPricedLikeSixDecimal`, `test_decimals_rejectsAGapTheMathCannotHold`). Ratios are clamped at open to 10 000 % and ordered so that liquidation ≤ call ≤ open (`test_open_clampsThresholdsSoCallAndLiquidationNeverExceedInitial`, `test_open_clampsRatiosAndKeepsLiquidationUnderCall`). A pair with a five-place gap and the scaled token on the collateral side stops pricing above about $184, because the scaled price no longer fits 64 bits; cWBNB and cUSDC have the same decimals and are not affected. Repaying more than the debt is capped (`test_repay_overpaymentIsCappedAtDebt`).
 
 ### 8. A bad price
 
-The contract refuses answers that are zero, negative, or older than the age written into that agreement's terms, at most one day (`test_requestCheck_rejectsStalePrice`, `test_price_rejectsNonPositiveAnswer`, `test_open_rejectsMissingTermOrLoosePriceAge`). There is no second oracle: if the feed stops, checks stop until it answers again.
+The contract refuses answers that are zero, negative, or older than the age written into that agreement's terms, at most one day (`test_requestCheck_rejectsStalePrice`, `test_price_rejectsNonPositiveAnswer`, `test_price_rejectsNegativeAndOversizedAnswers`, `test_open_rejectsMissingTermOrLoosePriceAge`). There is no second oracle: if the feed stops, checks stop until it answers again.
 
 On testnet a demo agreement uses a `DemoPriceFeed` whose owner sets the price, so that a margin call can be shown in minutes. Each user gets their own from the `DemoFeeds` factory (`test_factory_givesEachCallerTheirOwnFeed`). Whoever owns the feed can move the loan to liquidation at will; the agreement page names the owner. Production uses Chainlink.
 
@@ -128,9 +136,17 @@ A breach is an event of default. More collateral does not cure it, only repaying
 
 The total is kept in 128 bits and "no cap" is the largest 64-bit value, so a borrower whose loans sum past 2^64 units would breach a loan with no cap. With a principal limit of 2^62 units per loan that takes two to four loans of about 4.6 trillion USDC each, since the fee counts too.
 
-What the cap does not see: loans outside Calpix, loans in another token, and loans taken from another address. A borrower with a second address escapes it, so the lender has to know which addresses belong to the firm, as it does off-chain.
+A liquidation removes the whole debt of that loan from the total, including any part the collateral did not cover. That shortfall is then owed off chain and no longer counts toward other lenders' caps.
+
+What the cap does not see: loans outside Calpix, loans in another token, and loans taken from another address. A borrower with a second address escapes it, so the lender has to know which addresses belong to the firm, as it does off-chain. This pulls against threat 10: a fresh address per loan hides the firm and also hides its other loans from the cap. A borrower whose lenders use caps has to borrow from one known address.
 
 Tests: `test_covenant_drawPaysNothingWhenTotalBorrowingWouldExceedTheCap`, `test_covenant_borrowingElsewhereOpensAMarginCallOnACoveredLoan`, `test_covenant_repayingAnotherLenderCuresTheCall`, `test_covenant_toppingUpCollateralDoesNotCureABreach`, `test_covenant_onlyTheBorrowerReadsTheTotal`, `test_covenant_capIsReadByThePartiesOnly`, `test_covenant_auditorReadsTheCap`, `test_covenant_aStartedSeizureIsFinalEvenIfAnotherLoanIsRepaid`, `test_covenant_aLoanInAnotherTokenIsNotCounted`, `test_probe_aLenderCannotTestTheTotalWithoutTheBorrowerAcceptingAndDrawing`, `test_budget_aSeventhCheckInAnHourIsRefused`, `test_budget_theBorrowerKeepsItsOwnChecksToCure`, `test_budget_refillsAfterTheWindow`, `test_budget_isPerAgreement`.
+
+### 15. A token contract that lies
+
+The escrow can use every ciphertext of every agreement, so it must never compute on a handle it was tricked into accepting. An earlier version trusted whatever handle a token returned from a transfer. Anyone could open an agreement with a token of their own that returned another loan's handle, and read that loan's numbers as their own collateral. An internal review found it on 27 December 2026, on testnet, before any outside report. It never allowed taking tokens held for another agreement.
+
+Two independent checks close it. The tokens an agreement may use are fixed in the constructor (`isListedToken`, `test_isolation_anUnlistedTokenCannotOpenALoan`). And the escrow accepts a returned amount only if the token itself has access to it, which ERC-7984 tokens grant themselves for every transfer (`_own`, `test_isolation_aTokenCannotFeedAnotherLoansNumbersIntoTheEscrow`). A handle passed in directly needs a proof or the caller's own access (`test_isolation_aBorrowedHandleIsRefusedAsAnInputWithoutAProof`).
 
 ## Who can do what
 
@@ -139,7 +155,7 @@ Tests: `test_covenant_drawPaysNothingWhenTotalBorrowingWouldExceedTheCap`, `test
 | Role | Can | Cannot |
 |---|---|---|
 | Lender | open terms; check; publish its own answer; liquidate once the loan is Liquidatable; propose or remove an auditor | change terms after the borrower accepts; take collateral without a KMS-signed short answer; read the borrower's total borrowing |
-| Borrower | accept a hash of the terms; post and withdraw collateral above the opening line; draw; repay; check; ask to close; accept or remove an auditor | withdraw below the opening line; cancel a published check with a zero top-up; block the lender's check for more than five minutes |
+| Borrower | accept a hash of the terms; post and withdraw collateral above the opening line; draw; repay; check; ask to close; accept or remove an auditor | withdraw below the opening line; cancel a published check with a zero top-up; block, delay or publish the lender's check |
 | Auditor | read the book and the cap while its mandate lasts | check, publish or move funds; become auditor without the borrower's consent |
 | Anyone else | see status, parties, tokens, feed and timing; settle a published answer with the KMS proof | read any amount; settle with a forged or replayed proof |
 | Demo feed owner (testnet only) | set the price of its own feed | touch any feed it did not create; the agreement page names the owner |
@@ -151,10 +167,11 @@ Each row is an attack we ran, in a test or live on testnet, and what stopped it.
 
 | Attack | Result | Proof |
 |---|---|---|
-| Line up public check bits against the price to find the call price | Works if every check is public: $500 to $510 after 31 checks. Calpix seals checks, and the same 31 sealed checks show nothing | `test_probe_publishedBitsBracketTheCallPrice`, `test_probe_sealedBitsLeaveTheCallPriceUnknown` |
+| Line up check bits against the price to find the call price | Works if every check is public: $500 to $510 after 31 checks. On Calpix an outsider has a ceiling only, until the margin call itself shows the crossing | `test_probe_publishedBitsBracketTheCallPrice`, `test_probe_aLenderWhoActsRevealsTheCallPriceOnlyAtTheCrossing` |
+| Open a loan with a token that returns another loan's ciphertext | Worked on the version before 27 December 2026. Now refused twice over | `test_isolation_aTokenCannotFeedAnotherLoansNumbersIntoTheEscrow`, `test_isolation_anUnlistedTokenCannotOpenALoan` |
 | Tell covered from short by the shape of a sealed check | Same events and data length either way | `test_sealedCheck_publicTranscriptIsTheSameWhetherCoveredOrShort` |
 | Borrower posts zero collateral to wipe a pending check before it is published, and again after | Check stands; margin call lands | `test_zeroTopUp_cannotCancelASealedCheck`, `test_zeroTopUp_cannotCancelAPublishedCheck`, live on agreement #2 |
-| Park a check to block the other side's check or a liquidation | Slot frees after five minutes; liquidation is never blocked | `test_requestCheck_parkedCheckHoldsTheSlotForFiveMinutesOnly`, `test_liquidate_cannotBeBlockedByAParkedCheck` |
+| Park checks to block the other side's check or a liquidation | Worked on the version before 27 December 2026. Now each side has its own slot | `test_slots_aBorrowerCannotKeepTheLenderFromCallingAMaturedLoan`, `test_slots_aLenderCannotKeepTheBorrowerFromCuring`, `test_liquidate_cannotBeBlockedByAParkedCheck` |
 | Lender swaps the terms or the auditor before the borrower accepts | Accept fails on the terms hash | `test_accept_rejectsTermsTheBorrowerDidNotSee`, `test_auditor_needsBorrowerConsent` |
 | Settle with a forged answer or replay an old proof | Rejected by the KMS signature check | `test_settle_rejectsForgedResult`, `test_settle_rejectsReplay` |
 | Liquidate a loan whose price recovered after the call | Seizure aborts, loan returns to Active | `test_liquidate_abortsWhenPriceRecovered` |

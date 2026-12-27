@@ -20,6 +20,10 @@ export function callPrice(collateral: number) {
   return (LAB.debt * LAB.callBps) / (LAB.bps * collateral);
 }
 
+export function crossingAt(collateral: number) {
+  return PRICES.findIndex((price) => shortAt(collateral, price));
+}
+
 export function bracket(collateral: number, checks: number): Bracket {
   return PRICES.slice(0, checks).reduce<Bracket>(
     (known, price) =>

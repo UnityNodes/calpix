@@ -42,18 +42,23 @@ const escrowAbi = [
   "function repay(uint256,bytes32,bytes)",
   "function requestCheck(uint256,uint8)",
   "function publish(uint256)",
-  "function settle(uint256,bool,bytes)",
+  "function settle(uint256,address,bool,bytes)",
+  "function settleSeize(uint256,bool,bytes)",
+  "function seizingOf(uint256) view returns (uint64,bytes32)",
   "function liquidate(uint256)",
+  "function liquidateFromOf(uint256) view returns (uint64)",
+  "error Superseded()",
+  "error SeizureCooldown()",
   "function cureDeadlineOf(uint256) view returns (uint64)",
   "function agreementCount() view returns (uint256)",
   "function termsOf(uint256) view returns ((address lender,address borrower,address collateralToken,address debtToken,address priceFeed,uint32 cureWindow,uint32 term,uint32 maxPriceAge,uint16 penaltyBps,uint64 collateralScale,uint64 debtScale))",
-  "function pendingOf(uint256) view returns (uint8,uint64,uint64)",
+  "function pendingOf(uint256,address) view returns (uint8,uint64,uint64)",
   "function checksLeft(uint256,address) view returns (uint256 left,uint64 resetsAt)",
   "function proposeAuditor(uint256,address,uint64)",
   "function acceptAuditor(uint256,address,uint64)",
   "function auditorOf(uint256) view returns ((address account,uint64 until,address proposed,uint64 proposedUntil))",
   "function statusOf(uint256) view returns (uint8)",
-  "function pendingResult(uint256) view returns (bytes32)",
+  "function pendingResult(uint256,address) view returns (bytes32)",
   "function collateralOf(uint256) view returns (bytes32)",
   "function debtOf(uint256) view returns (bytes32)",
   "function totalCapOf(uint256) view returns (bytes32)",
@@ -147,8 +152,15 @@ async function publicBit(caller, handle) {
 }
 
 export async function settlePending(caller, id) {
-  const { bit, proof } = await publicBit(caller, await escrow(caller).pendingResult(id));
-  await send("settle", escrow(caller).settle(id, bit, proof, GAS));
+  const { bit, proof } = await publicBit(caller, await escrow(caller).pendingResult(id, caller.address));
+  await send("settle", escrow(caller).settle(id, caller.address, bit, proof, GAS));
+  return bit;
+}
+
+export async function settleSeize(caller, id) {
+  const [, handle] = await escrow(caller).seizingOf(id);
+  const { bit, proof } = await publicBit(caller, handle);
+  await send("settleSeize", escrow(caller).settleSeize(id, bit, proof, GAS));
   return bit;
 }
 
@@ -165,7 +177,7 @@ export async function acceptTerms(id) {
 }
 
 async function readSealedBit(user, id) {
-  const handle = await escrow(user).pendingResult(id);
+  const handle = await escrow(user).pendingResult(id, user.address);
   const t0 = Date.now();
   const [v] = await userDecrypt(user, [{ handle, contractAddress: escrowAddr }]);
   const bit = v !== 0n;

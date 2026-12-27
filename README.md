@@ -8,12 +8,12 @@ Margin loans the market can't read: a bilateral loan escrow on BNB Chain where t
 
 - **What is encrypted.** Principal, fee, collateral, debt and the opening, call and liquidation lines. Only the lender, the borrower and an auditor the borrower accepts can decrypt them.
 - **What the chain learns.** The status of the loan, never an amount. A check of the lines stays sealed between the parties; one bit goes public only when the status has to move.
-- **What no custodian can do.** A lender can cap what the borrower owes to all Calpix lenders together. The contract adds up loans nobody can read and tells the lender one bit: over the cap or not.
+- **A cap across lenders.** A lender can cap what the borrower owes to all Calpix lenders together. The contract adds up the loans without anyone reading them and tells the lender one bit: over the cap or not.
 
 ## Judge's path, no wallet
 
-1. Open the [live run](https://calpix.unitynodes.com/app/live) and press the buttons. Your browser generates two wallets, a lender and a borrower, encrypts every amount itself and signs every transaction on BSC testnet; our server only sends the two addresses test BNB for gas. You open a loan with encrypted terms, post collateral and draw, run a sealed check that publishes nothing, then drop the price so that one bit turns public and starts a margin call. Then you choose: top up and repay, or stay silent and watch the liquidation. Each step links its transactions and says what each side learned, and you can decrypt the numbers as the lender, as the borrower, or as the public demo auditor. About four minutes, any number of visitors at once. If the demo is out of test BNB, the recorded runs below show the same flow.
-2. Open the [Leak Lab](https://calpix.unitynodes.com/app/leak) and press "Run 31 checks". The same 31 margin checks run twice: published, they pin the liquidation price to a $10 window; sealed, as Calpix does it, an outsider ends with no bound at all. No wallet, five seconds. The numbers are those of two Forge tests the page names.
+1. Open the [live run](https://calpix.unitynodes.com/app/live) and press the buttons. Your browser generates two wallets, a lender and a borrower, encrypts every amount itself and signs every transaction on BSC testnet; our server only sends the two addresses test BNB for gas. You open a loan with encrypted terms, post collateral and draw, run a sealed check that publishes nothing, then drop the price so that one bit turns public and starts a margin call. Then you choose: top up and repay, or stay silent and watch the liquidation. Each step links its transactions and says what each side learned, and you can decrypt the numbers as the lender, as the borrower, or as the public demo auditor. About four minutes. The faucet serves three runs per address an hour and 30 a day in total. If the demo is out of test BNB, the recorded runs below show the same flow.
+2. Open the [Leak Lab](https://calpix.unitynodes.com/app/leak) and press "Walk the price down". The same loan runs twice. Public, its call price is known from the first block. On Calpix an outsider has only a ceiling that follows the price, until the margin call shows the line at the moment it is crossed. No wallet, five seconds. The numbers are those of the Forge tests the page names.
 3. Open [agreement #2](https://calpix.unitynodes.com/app/a/2). The page shows what anyone can see: the parties, the tokens, the status Liquidated. Every amount is a locked ciphertext.
 4. Scroll to "What the chain saw". It lists every event of that loan, 26 of them including the two that added the demo auditor, with what each one revealed, and links each to BscScan. Open any of them and look for an amount; there is none.
 5. On the same page press "No wallet? Decrypt as the public demo auditor". The borrower granted read access on #2 and #3 to a testnet account whose key is published in [`deployments/bsc-testnet.json`](./deployments/bsc-testnet.json); the browser signs with it and Zama's KMS decrypts the real ciphertexts: $10 principal, $0.10 fee, lines at 174 / 153 / 143%. Debt and collateral read zero because the loan has ended; "Show the values during the loan" then shows them as recorded mid-loan, including the 0.022563 cWBNB seized. The demo auditor can read and nothing else.
@@ -25,15 +25,15 @@ Margin loans the market can't read: a bilateral loan escrow on BNB Chain where t
 
 | Criterion | Evidence |
 |---|---|
-| Use case | [Who it is for](./docs/USE-CASE.md), [Why this needs FHE](#why-this-needs-fhe), [A cap on total borrowing](#a-cap-on-total-borrowing-across-lenders): a check across lenders that no custodian can run |
-| Confidentiality design | [PRIVACY.md](./PRIVACY.md): 14 threats; each one the contract can stop names its test, and the two it cannot (metadata, wrapping) are stated as limits; `test_probe_publishedBitsBracketTheCallPrice` against `test_probe_sealedBitsLeaveTheCallPriceUnknown`; CI scans 71 live escrow transactions for 18 known amounts and finds none ([`scripts/scan-plaintext.mjs`](./scripts/scan-plaintext.mjs)); the [Leak Lab](https://calpix.unitynodes.com/app/leak) replays the published-versus-sealed probe in the browser |
-| Functionality | 95 tests in CI; seven agreements run end to end by script on BSC testnet through Zama's relayer and KMS, every transaction in [docs/RUNS.md](./docs/RUNS.md); a [live run](https://calpix.unitynodes.com/app/live) in which any visitor's browser holds both keys and signs a loan through to a repayment or a liquidation |
+| Use case | [Who it is for](./docs/USE-CASE.md), [Why this needs FHE](#why-this-needs-fhe), [A cap on total borrowing](#a-cap-on-total-borrowing-across-lenders): a check across lenders that nobody has to be trusted with |
+| Confidentiality design | [PRIVACY.md](./PRIVACY.md): 15 threats; each one the contract can stop names its test, and the two it cannot (metadata, wrapping) are stated as limits; `test_probe_aLenderWhoActsRevealsTheCallPriceOnlyAtTheCrossing` measures what an outsider can still infer; CI scans 71 live escrow transactions for 18 known amounts and finds none ([`scripts/scan-plaintext.mjs`](./scripts/scan-plaintext.mjs)); the [Leak Lab](https://calpix.unitynodes.com/app/leak) replays that probe in the browser |
+| Functionality | 142 tests in CI; seven agreements run end to end by script on BSC testnet through Zama's relayer and KMS, every transaction in [docs/RUNS.md](./docs/RUNS.md); a [live run](https://calpix.unitynodes.com/app/live) in which any visitor's browser holds both keys and signs a loan through to a repayment or a liquidation |
 | UX | [Live run](https://calpix.unitynodes.com/app/live): the whole loan in seven buttons with no wallet extension, encrypted and signed in the visitor's own browser; [the app](https://calpix.unitynodes.com/app) for your own wallet; agreement pages readable without a wallet, with a public timeline |
 | Mainnet readiness | [Path to mainnet](#path-to-mainnet), [Cost](./docs/COSTS.md), [Known limits](#known-limits), [`docs/slither.txt`](./docs/slither.txt), [SECURITY.md](./SECURITY.md) |
 
 ## Why this needs FHE
 
-A public call line and liquidation line tell every trader the price at which a known desk becomes a forced seller, and how much it will sell. That is why bilateral loans are not on public chains today.
+A public call line and liquidation line tell every trader the price at which a known desk becomes a forced seller, and how much it will sell. We think this is a main reason such loans stay off public chains; [the use case page](./docs/USE-CASE.md) has the sources and says what we have not confirmed with a desk.
 
 - **A custodian or a TEE** hides the numbers by holding them: one operator sees the book and can move the collateral.
 - **Zero-knowledge proofs** could prove each check, but someone has to be online to prove it, and the balances and the seized amounts still have to live and move somewhere as hidden amounts.
@@ -84,7 +84,7 @@ sequenceDiagram
 | Result of a routine check | `ebool` | yes | yes | yes | no |
 | A result a party publishes to move the status | `ebool`, then public | yes | yes | yes | yes |
 
-Public on purpose: the two addresses, the tokens, the price feed, the cure window, the term and the status. The full model, 14 threats, a roles table and a red-team table are in [PRIVACY.md](./PRIVACY.md).
+Public on purpose: the two addresses, the tokens, the price feed, the cure window, the term and the status. The full model, 15 threats, a roles table and a red-team table are in [PRIVACY.md](./PRIVACY.md).
 
 ## A cap on total borrowing across lenders
 
@@ -100,7 +100,9 @@ Run on testnet as agreements #3, #4 and #5: lender A's fully covered loan went i
 
 ## Why checks are sealed
 
-If every check published its bit, anyone could line the bits up against the public price and find the liquidation price. `test_probe_publishedBitsBracketTheCallPrice` does that: 31 published checks pin the call price to within $10. `test_probe_sealedBitsLeaveTheCallPriceUnknown` runs the same checks sealed and learns nothing. The [Leak Lab](https://calpix.unitynodes.com/app/leak) replays both runs side by side in the browser, with the same loan and prices. Each party gets six checks per agreement per hour, so neither can probe the other's numbers with a fast series. What still leaks is the moment the status moves; that bit is what the contract needs to enforce anything.
+On a public loan anyone can compute the call price in advance. On Calpix a check gives its answer to the two parties only, and a bit goes public when the status has to move.
+
+That does not make silence meaningless. If the lender always acts, a loan that is still Active says its line has not been crossed yet, so an outsider has a ceiling at the lowest price so far. The margin call then shows where the line was. `test_probe_aLenderWhoActsRevealsTheCallPriceOnlyAtTheCrossing` measures both, and the [Leak Lab](https://calpix.unitynodes.com/app/leak) replays it next to a public loan. What an outsider never gets is the line in advance, the size of the loan or the size of the sale. Each party gets six checks per agreement per hour, so neither can probe the other's numbers with a fast series.
 
 ## Live on BSC testnet
 
@@ -127,7 +129,7 @@ Every transaction, with ratios and links, is in [docs/RUNS.md](./docs/RUNS.md). 
 
 ## Run it
 
-Needs Foundry 1.7.1 (the version CI pins) and Node 22. The first compile takes three to seven minutes and about 4 GB of RAM, because `via_ir` compiles Zama's host contracts for the tests; after that the 95 tests run in seconds.
+Needs Foundry 1.7.1 (the version CI pins) and Node 22. The first compile takes three to seven minutes and about 4 GB of RAM, because `via_ir` compiles Zama's host contracts for the tests; after that the 142 tests run in seconds.
 
 ```bash
 npm ci
@@ -156,7 +158,7 @@ node keeper.mjs            # tends all of the lender's agreements; --once, --id 
 node preflight.mjs mainnet # needs no key
 ```
 
-The live run needs one small service: `node live-setup.mjs` creates and funds two gas wallets in `.env.live`, and `node live.mjs` (unit in [`ops/systemd/`](./ops/systemd)) hands out gas on localhost, with a limit per address and per day. Its limiter has its own tests: `node --test ops/live/limiter.test.mjs`.
+The live run needs one small service: `node live-setup.mjs` creates and funds two gas wallets in `.env.live`, and `node live.mjs` (unit in [`ops/systemd/`](./ops/systemd)) hands out gas on localhost, with a limit per address and per day. Its limits have their own tests: `node --test ops/live/limiter.test.mjs ops/live/gate.test.mjs`.
 
 The app is Next.js with wagmi and viem; encryption, private reads and public reveals run in the browser through Zama's `@zama-fhe/sdk` 3.9. The scripts in `ops/` use the same SDK through its ethers adapter and Node transport, so the keeper and the app share one code path to Zama's relayer.
 
@@ -171,7 +173,7 @@ The same bytecode runs on BSC mainnet: `ZamaMultiChainConfig` selects Zama's cop
 - Deploy: [`script/DeployMainnet.s.sol`](./script/DeployMainnet.s.sol) refuses any chain but 56.
 - Keeper: [`ops/keeper.mjs`](./ops/keeper.mjs) runs as a systemd service with a heartbeat, a health timer and webhook alerts ([`ops/systemd/`](./ops/systemd)).
 - Incidents: [docs/RUNBOOK.md](./docs/RUNBOOK.md) covers a stalled feed, a stopped keeper, Zama's relayer being down and a leaked key.
-- Not done yet: an external audit, interest that accrues, an allowlist of tokens and feeds and a second oracle.
+- Not done yet: an external audit, interest that accrues, an allowlist of feeds and a second oracle.
 
 The full account, with what was reviewed and what Slither reports, is in [docs/MAINNET.md](./docs/MAINNET.md).
 

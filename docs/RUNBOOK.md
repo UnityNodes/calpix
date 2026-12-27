@@ -12,7 +12,7 @@ cd ops && node preflight.mjs mainnet
 The preflight reads [`deployments/bsc-mainnet.config.json`](../deployments/bsc-mainnet.config.json) and checks that Zama's ACL, coprocessor and KMS verifier have code on chain 56, that the Chainlink BNB/USD feed answers and is fresh, that both tokens have a valid wrapper in Zama's wrappers registry, that their decimals are within five places, and, once deployed, that the escrow's bytecode equals this repo's build. On 2026-12-20 it passes everything except the two wrappers and the escrow, which do not exist there yet: Zama has not yet published a wrappers registry for BSC mainnet; it says confidential tokens launch there in 2027. Deploy when the escrow itself is the only item the preflight still marks "not yet":
 
 ```bash
-CONFIRM_MAINNET=true forge script script/DeployMainnet.s.sol --rpc-url https://bsc-dataseed.bnbchain.org --broadcast
+CONFIRM_MAINNET=true CALPIX_TOKENS=<collateral>,<debt> forge script script/DeployMainnet.s.sol --rpc-url https://bsc-dataseed.bnbchain.org --broadcast
 ```
 
 The same preflight against testnet (`node preflight.mjs testnet`) passes, with one warning: the collateral wrapper there is this repo's `ConfidentialWBNB`, because Zama's testnet registry lists only `cUSDCMock`.
@@ -26,6 +26,7 @@ The same preflight against testnet (`node preflight.mjs testnet`) passes, with o
 | Alert "keeper looks down" | No round in ten minutes | `systemctl status calpix-keeper`, `journalctl -u calpix-keeper`. Funds are not at risk while it is down: the lender only acts later. Either party can check from the app meanwhile. |
 | Alert with `CheckLimit` | Six checks spent on that agreement this hour | Nothing; the keeper tries again after the window. If it repeats, the keeper is checking too often: raise `--every`. |
 | Alert with `StalePrice` | The feed is older than the agreement allows | See "The price feed stops" below. |
+| Log line "the last seizure got no answer" | Zama did not decrypt within an hour | Nothing; the borrower has an hour to act, then the keeper tries again. |
 | Alert with `RequestExpired` | A published answer was not settled within an hour | The next round requests a fresh check. |
 
 ## The live run

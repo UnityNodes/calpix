@@ -34,9 +34,11 @@ contract AuditTest is TestFhevm {
         borrower = makeAccount("borrower");
         auditor = makeAccount("auditor");
         stranger = makeAccount("stranger");
-        escrow = new CalpixEscrow();
         cBNB = new ConfidentialToken("Confidential BNB", "cBNB");
         cUSD = new ConfidentialToken("Confidential USD", "cUSD");
+        address[] memory tokens = new address[](2);
+        (tokens[0], tokens[1]) = (address(cBNB), address(cUSD));
+        escrow = new CalpixEscrow(tokens);
         feed = new MockPriceFeed(8, 600e8);
         cBNB.mint(borrower.addr, 100 * BNB);
         cUSD.mint(lender.addr, 50_000 * USD);
@@ -89,8 +91,19 @@ contract AuditTest is TestFhevm {
     }
 
     function _settle(uint256 id) internal {
-        (bool result, bytes memory proof) = decryptPublicWithSignatures(escrow.pendingResult(id));
-        escrow.settle(id, result, proof);
+        (uint64 seizing, ebool handle) = escrow.seizingOf(id);
+        if (seizing != 0) {
+            (bool short, bytes memory seizeProof) = decryptPublicWithSignatures(handle);
+            escrow.settleSeize(id, short, seizeProof);
+            return;
+        }
+        (,, uint64 publishedAt) = escrow.pendingOf(id, lender.addr);
+        _settleOf(id, publishedAt == 0 ? borrower.addr : lender.addr);
+    }
+
+    function _settleOf(uint256 id, address requester) internal {
+        (bool result, bytes memory proof) = decryptPublicWithSignatures(escrow.pendingResult(id, requester));
+        escrow.settle(id, requester, result, proof);
     }
 
     function _lenderCheck(uint256 id, CalpixEscrow.Check kind) internal {
@@ -132,32 +145,15 @@ contract AuditTest is TestFhevm {
         escrow.requestCheck(id, CalpixEscrow.Check.Call);
 
         bytes32[] memory hs = new bytes32[](1);
-        hs[0] = ebool.unwrap(escrow.pendingResult(id));
+        hs[0] = ebool.unwrap(escrow.pendingResult(id, lender.addr));
         vm.prank(auditor.addr);
         IACLPublish(_acl()).allowForDecryption(hs);
-        (bool result, bytes memory proof) = decryptPublicWithSignatures(escrow.pendingResult(id));
+        (bool result, bytes memory proof) = decryptPublicWithSignatures(escrow.pendingResult(id, lender.addr));
         assertTrue(result);
 
         vm.expectRevert();
-        escrow.settle(id, result, proof);
+        escrow.settle(id, lender.addr, result, proof);
         assertEq(uint8(escrow.statusOf(id)), uint8(CalpixEscrow.Status.Active));
-    }
-
-    function test_hold_aLatePublishStillHoldsTheSlotForFiveMinutes() public {
-        uint256 id = _active(30 * BNB);
-        feed.set(500e8);
-        vm.prank(lender.addr);
-        escrow.requestCheck(id, CalpixEscrow.Check.Call);
-        vm.warp(block.timestamp + 6 minutes);
-        vm.prank(lender.addr);
-        escrow.publish(id);
-
-        vm.expectRevert(CalpixEscrow.CheckPending.selector);
-        vm.prank(borrower.addr);
-        escrow.requestCheck(id, CalpixEscrow.Check.Call);
-
-        _settle(id);
-        assertEq(uint8(escrow.statusOf(id)), uint8(CalpixEscrow.Status.MarginCall));
     }
 
     function test_liquidate_aTouchOfTheLiquidationLineDoesNotSeizeOnceThePriceIsBackAboveIt() public {

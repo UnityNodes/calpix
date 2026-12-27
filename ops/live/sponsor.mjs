@@ -4,6 +4,7 @@ import { oneAtATime } from "./lock.mjs";
 
 const GRANT = { lender: parseEther("0.002"), borrower: parseEther("0.0054") };
 const MIN_POOL_BALANCE = parseEther("0.008");
+const LOW_POOL_BALANCE = parseEther("0.03");
 const OUT_OF_FUNDS = "The demo is out of test BNB right now. The recorded runs on the Agreements page still decrypt without a wallet.";
 
 export const pool = [lender.address, borrower.address];
@@ -18,6 +19,11 @@ export async function funded() {
   if (lent >= MIN_POOL_BALANCE && borrowed >= MIN_POOL_BALANCE) return true;
   log(`live grants closed: the pool holds ${formatEther(lent)} and ${formatEther(borrowed)} BNB`);
   return false;
+}
+
+export async function runningLow() {
+  const balances = await Promise.all(pool.map((address) => provider.getBalance(address)));
+  return balances.some((balance) => balance < LOW_POOL_BALANCE);
 }
 
 export function parseGrant(lenderInput, borrowerInput) {

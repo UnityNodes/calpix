@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LAB, PRICES, bracket, callPrice, shortAt } from "./leak.ts";
+import { LAB, PRICES, bracket, callPrice, crossingAt, shortAt } from "./leak.ts";
 
 test("runs the same 31 prices as the Forge probe, $700 down to $400", () => {
   assert.equal(PRICES.length, 31);
@@ -29,4 +29,11 @@ test("every collateral the page offers ends in a $10 bracket that holds the call
     assert.equal(hi - lo, LAB.step);
     assert.ok(callPrice(c) > lo && callPrice(c) <= hi);
   }
+});
+
+test("before the crossing an outsider has a ceiling and no floor, as the Forge probe with an acting lender", () => {
+  const crossing = crossingAt(30);
+  assert.equal(PRICES[crossing], 500);
+  assert.deepEqual(bracket(30, crossing), { lo: null, hi: 510 });
+  assert.deepEqual(bracket(30, crossing + 1), { lo: 500, hi: 510 });
 });

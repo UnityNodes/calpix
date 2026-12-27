@@ -2,8 +2,9 @@ import { createServer } from "node:http";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { alert } from "./alert.mjs";
 import { log, provider } from "./lib.mjs";
+import { createGate } from "./live/gate.mjs";
 import { createLimiter } from "./live/limiter.mjs";
-import { funded, grant, parseGrant, pool } from "./live/sponsor.mjs";
+import { funded, grant, parseGrant, pool, runningLow } from "./live/sponsor.mjs";
 
 const PORT = Number(process.env.LIVE_PORT ?? 3141);
 const STATE_FILE = process.env.LIVE_STATE ?? new URL("./.live-state.json", import.meta.url).pathname;
@@ -14,7 +15,7 @@ const MAX_BODY_BYTES = 1024;
 const POLL_MS = 1000;
 const FUNDED_CACHE_MS = 30_000;
 const ATTEMPTS_PER_MINUTE = 12;
-const MINUTE_MS = 60_000;
+const ANSWERS_KEPT = 200;
 
 provider.pollingInterval = POLL_MS;
 
@@ -35,20 +36,32 @@ function save(state) {
 
 const limiter = createLimiter({ perAddressPerHour: GRANTS_PER_ADDRESS_PER_HOUR, perDay: GRANTS_PER_DAY, clock: () => Math.floor(Date.now() / 1000), load, save });
 let open = { value: true, at: 0 };
-let attempts = [];
-const inFlight = new Set();
+let lowWarned = false;
+const gate = createGate({ perMinute: ATTEMPTS_PER_MINUTE, answersKept: ANSWERS_KEPT, clock: () => Date.now() });
 
-function tooManyAttempts() {
-  const now = Date.now();
-  attempts = attempts.filter((at) => at > now - MINUTE_MS);
-  if (attempts.length >= ATTEMPTS_PER_MINUTE) return true;
-  attempts.push(now);
-  return false;
+async function fund(to, address) {
+  const taken = limiter.take(address);
+  if (!taken.ok) return { status: taken.status, body: { error: taken.error } };
+  try {
+    const sent = await grant(to);
+    if (sent.hashes.length === 0) limiter.giveBack(taken.ticket);
+    if (sent.status !== 200) return { status: sent.status, body: { error: sent.error } };
+    log(`live grant #${limiter.count()} sent`);
+    return { status: 200, body: { hashes: sent.hashes, returnTo: sent.returnTo, count: limiter.count() } };
+  } catch (e) {
+    limiter.giveBack(taken.ticket);
+    log(`live grant failed before sending: ${e.message}`);
+    return { status: 502, body: { error: "The demo could not send the test BNB just now. Try again." } };
+  }
 }
 
 async function isOpen() {
   if (Date.now() - open.at > FUNDED_CACHE_MS) {
     const value = await funded();
+    if (value && !lowWarned && (await runningLow())) {
+      lowWarned = true;
+      alert("Calpix live run: the gas pool has only a few grants left. Top it up with live-setup.mjs").catch(() => {});
+    } else if (lowWarned && !(await runningLow())) lowWarned = false;
     if (!value && open.value) alert("Calpix live run: the gas pool is nearly empty, grants are closed until it is topped up with live-setup.mjs").catch(() => {});
     open = { value, at: Date.now() };
   }
@@ -86,25 +99,10 @@ async function handle(req, res) {
   const body = JSON.parse(await readBody(req));
   const to = parseGrant(body.lender, body.borrower);
   if (!to) return reply(res, 400, { error: "Bad request." });
-  if (tooManyAttempts()) return reply(res, 429, { error: "The demo is busy handing out test BNB. Try again in a minute." });
-  if (inFlight.has(to.lender) || inFlight.has(to.borrower)) return reply(res, 409, { error: "These demo wallets are being funded already." });
-  const taken = limiter.take(String(body.ip ?? "").slice(0, 64));
-  if (!taken.ok) return reply(res, taken.status, { error: taken.error });
-  inFlight.add(to.lender).add(to.borrower);
-  try {
-    const sent = await grant(to);
-    if (sent.hashes.length === 0) limiter.giveBack(taken.ticket);
-    if (sent.status !== 200) return reply(res, sent.status, { error: sent.error });
-    log(`live grant #${limiter.count()} sent`);
-    return reply(res, 200, { hashes: sent.hashes, returnTo: sent.returnTo, count: limiter.count() });
-  } catch (e) {
-    limiter.giveBack(taken.ticket);
-    log(`live grant failed before sending: ${e.message}`);
-    return reply(res, 502, { error: "The demo could not send the test BNB just now. Try again." });
-  } finally {
-    inFlight.delete(to.lender);
-    inFlight.delete(to.borrower);
-  }
+  const address = String(body.ip ?? "").slice(0, 64);
+  if (gate.tooMany(address)) return reply(res, 429, { error: "Too many tries from this address. Wait a minute and try again." });
+  const answer = await gate.once(`${to.lender}:${to.borrower}`, () => fund(to, address));
+  return reply(res, answer.status, answer.body);
 }
 
 createServer((req, res) => {

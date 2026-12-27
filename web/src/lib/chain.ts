@@ -22,6 +22,8 @@ export type Status = (typeof STATUS)[number];
 export const CHECK = { Call: 1, Liquidation: 2, Close: 3 } as const;
 const CHECK_NAME = ["None", "Call", "Liquidation", "Close", "Seize"] as const;
 
+export type PendingCheck = { kind: (typeof CHECK_NAME)[number]; requestedAt: number; publishedAt: number };
+
 export type Agreement = {
   id: bigint;
   lender: Address;
@@ -40,7 +42,9 @@ export type Agreement = {
   accepted: boolean;
   cureDeadline: number;
   auditor: { account: Address; until: number; proposed: Address; proposedUntil: number };
-  pending: { kind: (typeof CHECK_NAME)[number]; requestedAt: number; publishedAt: number };
+  checks: { lender: PendingCheck; borrower: PendingCheck };
+  seizingAt: number;
+  liquidateFrom: number;
 };
 
 const escrow = { address: ADDR.escrow, abi: escrowAbi } as const;
@@ -49,18 +53,25 @@ async function agreementCount() {
   return publicClient.readContract({ ...escrow, functionName: "agreementCount" });
 }
 
+export async function readPending(id: bigint, requester: Address): Promise<PendingCheck> {
+  const [kind, requestedAt, publishedAt] = await publicClient.readContract({ ...escrow, functionName: "pendingOf", args: [id, requester] });
+  return { kind: CHECK_NAME[Number(kind)], requestedAt: Number(requestedAt), publishedAt: Number(publishedAt) };
+}
+
 export async function readAgreement(id: bigint): Promise<Agreement> {
-  const [terms, status, accepted, cure, auditor, pending, dueAt, termsHash, closing] = await Promise.all([
+  const [terms, status, accepted, cure, auditor, dueAt, termsHash, closing, seizing, liquidateFrom] = await Promise.all([
     publicClient.readContract({ ...escrow, functionName: "termsOf", args: [id] }),
     publicClient.readContract({ ...escrow, functionName: "statusOf", args: [id] }),
     publicClient.readContract({ ...escrow, functionName: "isAccepted", args: [id] }),
     publicClient.readContract({ ...escrow, functionName: "cureDeadlineOf", args: [id] }),
     publicClient.readContract({ ...escrow, functionName: "auditorOf", args: [id] }),
-    publicClient.readContract({ ...escrow, functionName: "pendingOf", args: [id] }),
     publicClient.readContract({ ...escrow, functionName: "dueAtOf", args: [id] }),
     publicClient.readContract({ ...escrow, functionName: "termsHashOf", args: [id] }),
     publicClient.readContract({ ...escrow, functionName: "closingOf", args: [id] }),
+    publicClient.readContract({ ...escrow, functionName: "seizingOf", args: [id] }),
+    publicClient.readContract({ ...escrow, functionName: "liquidateFromOf", args: [id] }),
   ]);
+  const [asLender, asBorrower] = await Promise.all([readPending(id, terms.lender), readPending(id, terms.borrower)]);
   return {
     id,
     lender: terms.lender,
@@ -84,7 +95,9 @@ export async function readAgreement(id: bigint): Promise<Agreement> {
       proposed: auditor.proposed,
       proposedUntil: Number(auditor.proposedUntil),
     },
-    pending: { kind: CHECK_NAME[Number(pending[0])], requestedAt: Number(pending[1]), publishedAt: Number(pending[2]) },
+    checks: { lender: asLender, borrower: asBorrower },
+    seizingAt: Number(seizing[0]),
+    liquidateFrom: Number(liquidateFrom),
   };
 }
 

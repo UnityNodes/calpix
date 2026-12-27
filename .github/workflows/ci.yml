@@ -67,7 +67,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test ops/live/limiter.test.mjs
+      - run: node --test ops/live/limiter.test.mjs ops/live/gate.test.mjs
 
   chain-scan:
     runs-on: ubuntu-latest

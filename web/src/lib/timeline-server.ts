@@ -19,6 +19,7 @@ const SAVE_EVERY_CHUNKS = 10;
 const CATCH_UP_PAUSE_MS = 2_500;
 const RETRY_SCAN_AFTER_MS = 30_000;
 const CONFIRMATIONS = 5n;
+const KEEP_UP_EVERY_MS = 60_000;
 
 type TimelineEntry = {
   block: number;
@@ -62,6 +63,7 @@ let loaded: Promise<void> | null = null;
 let running: Promise<boolean> | null = null;
 let lastScan = 0;
 let lastFailure = 0;
+let keeping = false;
 
 function describe(name: string, args: Record<string, unknown>) {
   const kind = CHECK_NAME[Number(args.kind ?? 0)]?.toLowerCase();
@@ -208,16 +210,25 @@ async function scan() {
   }
 }
 
+function startScan() {
+  running ??= scan().finally(() => {
+    running = null;
+  });
+}
+
+function keepUp() {
+  if (keeping) return;
+  keeping = true;
+  setInterval(startScan, KEEP_UP_EVERY_MS).unref();
+}
+
 export async function timeline(id: string) {
   loaded ??= load();
   await loaded;
+  keepUp();
   const fresh = Date.now() - lastScan < RESCAN_AFTER_MS;
   const coolingDown = Date.now() - lastFailure < RETRY_SCAN_AFTER_MS;
-  if (!fresh && !coolingDown) {
-    running ??= scan().finally(() => {
-      running = null;
-    });
-  }
+  if (!fresh && !coolingDown) startScan();
   const complete = fresh || (running !== null && (await Promise.race([running, pause(ANSWER_WITHIN_MS).then(() => false)])));
   return { entries: byId.get(id) ?? [], complete, scannedTo: Number(scannedTo) };
 }

@@ -8,6 +8,7 @@ import {
   acceptTerms,
   checkAndSettle,
   settlePending,
+  settleSeize,
   ctoken,
   cwbnbAddr,
   deployments,
@@ -106,7 +107,7 @@ async function main() {
   await expectStatus(id, "Liquidatable");
 
   await send("liquidate", escrow(lender).liquidate(id, GAS));
-  await settlePending(lender, id);
+  await settleSeize(lender, id);
   await expectStatus(id, "Liquidated");
 
   const total = COLLATERAL + TOP_UP;

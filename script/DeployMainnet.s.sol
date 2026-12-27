@@ -16,7 +16,7 @@ contract DeployMainnet is Script {
         require(zama.KMSVerifierAddress.code.length > 0, "Zama KMS verifier not deployed");
 
         vm.startBroadcast(vm.envUint("DEPLOYER_PRIVATE_KEY"));
-        escrow = new CalpixEscrow();
+        escrow = new CalpixEscrow(vm.envAddress("CALPIX_TOKENS", ","));
         vm.stopBroadcast();
         console2.log("CalpixEscrow", address(escrow));
     }

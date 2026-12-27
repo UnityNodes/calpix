@@ -93,6 +93,16 @@ function ChecksLeft({
   );
 }
 
+type Side = "lender" | "borrower";
+
+function sideOf(a: Agreement, role: ReturnType<typeof roleIn>): Side {
+  if (role === "Lender") return "lender";
+  if (role === "Borrower") return "borrower";
+  return a.checks.borrower.requestedAt > a.checks.lender.requestedAt
+    ? "borrower"
+    : "lender";
+}
+
 export function Actions({ a, now }: { a: Agreement; now: number }) {
   const { run, write, step, steps, error, busy, address } = useRunner();
   const role = roleIn(a, address, now);
@@ -105,19 +115,23 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
     short: boolean;
   } | null>(null);
   const s = a.status;
-  const pending = a.pending.kind !== "None";
-  const sealed = pending && a.pending.publishedAt === 0;
-  const sealedLive = sealed && a.pending.requestedAt + 900 > now;
-  const published = pending && a.pending.publishedAt > 0;
-  const publishedLive = published && a.pending.publishedAt + 3600 > now;
+  const side = sideOf(a, role);
+  const own = a.checks[side];
+  const sealedLive =
+    own.kind !== "None" && own.publishedAt === 0 && own.requestedAt + 900 > now;
+  const publicSides = (["lender", "borrower"] as const).filter(
+    (who) => a.checks[who].kind !== "None" && a.checks[who].publishedAt > 0,
+  );
+  const isLive = (at: number) => at > 0 && at + 3600 > now;
+  const seizingLive = isLive(a.seizingAt);
   const myBit =
-    privateBit && privateBit.at === a.pending.requestedAt
+    privateBit && privateBit.at === own.requestedAt
       ? privateBit.short
       : null;
   const actionable =
     myBit === null
       ? false
-      : a.pending.kind === "Liquidation"
+      : own.kind === "Liquidation"
         ? myBit
         : s === "Active"
           ? myBit
@@ -126,11 +140,11 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
             : s === "MarginCall" && (!myBit || now >= a.cureDeadline);
   const closingLive = a.closingAt > 0 && a.closingAt + 3600 > now;
 
-  const settle = async () => {
+  const settle = async (who: Side) => {
     const handle = await publicClient.readContract({
       ...escrow,
       functionName: "pendingResult",
-      args: [a.id],
+      args: [a.id, a[who]],
     });
     const { result, proof } = await step(
       "Zama decrypts the one public bit",
@@ -139,6 +153,23 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
     await write(`Settle: result ${result ? "yes" : "no"}`, {
       ...escrow,
       functionName: "settle",
+      args: [a.id, a[who], result, proof],
+    });
+  };
+
+  const settleSeize = async () => {
+    const [, handle] = await publicClient.readContract({
+      ...escrow,
+      functionName: "seizingOf",
+      args: [a.id],
+    });
+    const { result, proof } = await step(
+      "Zama decrypts whether the loan is still short",
+      () => revealBit(handle),
+    );
+    await write(`Settle the seizure: ${result ? "short" : "covered"}`, {
+      ...escrow,
+      functionName: "settleSeize",
       args: [a.id, result, proof],
     });
   };
@@ -166,12 +197,12 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
       publicClient.readContract({
         ...escrow,
         functionName: "pendingResult",
-        args: [a.id],
+        args: [a.id, a[side]],
       }),
       publicClient.readContract({
         ...escrow,
         functionName: "pendingOf",
-        args: [a.id],
+        args: [a.id, a[side]],
       }),
     ]);
     const out = await step("Read the sealed answer in this browser", () =>
@@ -198,7 +229,7 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
         functionName: "publish",
         args: [a.id],
       });
-      await settle();
+      await settle(side);
     });
 
   const sealedCall = (
@@ -264,13 +295,13 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
 
   if (sealedLive) {
     const line =
-      a.pending.kind === "Liquidation" ? "liquidation line" : "call line";
+      own.kind === "Liquidation" ? "liquidation line" : "call line";
     const capNote =
-      a.pending.kind === "Call" ? ", or over the cap on total borrowing" : "";
+      own.kind === "Call" ? ", or over the cap on total borrowing" : "";
     blocks.push(
       <div key="sealed" className="grid gap-2 border border-crease p-3">
         <p className="text-sm text-paper/80">
-          A sealed {a.pending.kind.toLowerCase()} check is waiting. Only the
+          A sealed {own.kind.toLowerCase()} check is waiting. Only the
           parties and their auditor can read its answer; the chain has learned nothing.
         </p>
         {myBit === null ? (
@@ -309,25 +340,44 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
       </div>,
     );
   }
-  if (published) {
+  for (const who of publicSides) {
+    const live = isLive(a.checks[who].requestedAt);
     blocks.push(
-      <div key="pending" className="grid gap-2">
+      <div key={`public-${who}`} className="grid gap-2">
         <p className="text-sm text-paper/80">
-          A {a.pending.kind.toLowerCase()} result is public.{" "}
-          {publishedLive
+          The {who}&apos;s {a.checks[who].kind.toLowerCase()} result is public.{" "}
+          {live
             ? "Anyone can settle it."
             : "It expired; request a new check."}
         </p>
-        {publishedLive && (
+        {live && !seizingLive && (
           <button
             type="button"
             className={`${btn} cx-btn-solid`}
             disabled={busy}
-            onClick={() => run(settle)}
+            onClick={() => run(() => settle(who))}
           >
             Settle the check
           </button>
         )}
+      </div>,
+    );
+  }
+  if (seizingLive) {
+    blocks.push(
+      <div key="seizing" className="grid gap-2">
+        <p className="text-sm text-paper/80">
+          The lender started a seizure. Its public bit says whether the loan is
+          still short; anyone can settle it.
+        </p>
+        <button
+          type="button"
+          className={`${btn} cx-btn-solid`}
+          disabled={busy}
+          onClick={() => run(settleSeize)}
+        >
+          Settle the seizure
+        </button>
       </div>,
     );
   }
@@ -405,7 +455,7 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
       </div>,
     );
   }
-  if (role === "Borrower" && s === "Open" && a.accepted && !publishedLive) {
+  if (role === "Borrower" && s === "Open" && a.accepted) {
     blocks.push(
       <div key="draw" className="grid gap-1">
         <button
@@ -441,7 +491,7 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
       </div>,
     );
   }
-  if (role === "Borrower" && ["Open", "Active"].includes(s) && !publishedLive) {
+  if (role === "Borrower" && ["Open", "Active"].includes(s) && a.accepted) {
     blocks.push(
       <div key="withdraw" className="grid gap-2">
         <Amount
@@ -482,6 +532,7 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
   }
   if (
     role === "Borrower" &&
+    a.accepted &&
     ["Open", "Active", "MarginCall", "Liquidatable"].includes(s)
   ) {
     blocks.push(
@@ -497,7 +548,7 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
     );
   }
   const canCheck = role === "Lender" || role === "Borrower";
-  if (canCheck && s === "Liquidatable" && !publishedLive) {
+  if (canCheck && s === "Liquidatable" && !seizingLive) {
     blocks.push(
       <div key="recheck" className="grid gap-1">
         <button
@@ -515,7 +566,7 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
       </div>,
     );
   }
-  if (canCheck && ["Active", "MarginCall"].includes(s) && !publishedLive) {
+  if (canCheck && ["Active", "MarginCall"].includes(s) && !seizingLive) {
     blocks.push(
       <div key="checks" className="grid gap-2 sm:grid-cols-2">
         <button
@@ -541,7 +592,21 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
   if (
     role === "Lender" &&
     s === "Liquidatable" &&
-    !(publishedLive && a.pending.kind === "Seize")
+    !seizingLive &&
+    now < a.liquidateFrom
+  ) {
+    blocks.push(
+      <p key="cooldown" className="text-sm text-paper/80">
+        The last seizure got no answer from Zama in time. The borrower has{" "}
+        {Math.ceil((a.liquidateFrom - now) / 60)} min to act before you can try again.
+      </p>,
+    );
+  }
+  if (
+    role === "Lender" &&
+    s === "Liquidatable" &&
+    !seizingLive &&
+    now >= a.liquidateFrom
   ) {
     blocks.push(
       <button
@@ -556,7 +621,7 @@ export function Actions({ a, now }: { a: Agreement; now: number }) {
               functionName: "liquidate",
               args: [a.id],
             });
-            await settle();
+            await settleSeize();
           })
         }
       >

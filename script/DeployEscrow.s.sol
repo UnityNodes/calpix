@@ -8,7 +8,7 @@ contract DeployEscrow is Script {
     function run() external returns (CalpixEscrow escrow) {
         require(block.chainid == 97, "BSC testnet only");
         vm.startBroadcast(vm.envUint("DEPLOYER_PRIVATE_KEY"));
-        escrow = new CalpixEscrow();
+        escrow = new CalpixEscrow(vm.envAddress("CALPIX_TOKENS", ","));
         vm.stopBroadcast();
         console2.log("CalpixEscrow", address(escrow));
     }

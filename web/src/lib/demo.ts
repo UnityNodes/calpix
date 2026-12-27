@@ -12,7 +12,7 @@ export type Chapter = { at: number; title: string; body: string };
 
 export const CHAPTERS: Chapter[] = [
   { at: 0, title: "The attack", body: "31 public checks pin a borrower's call price to within $10." },
-  { at: 16.47, title: "The same checks, sealed", body: "On Calpix the outsider ends with no bound at all." },
+  { at: 16.47, title: "The same checks, sealed", body: "On Calpix each answer stays between the two parties." },
   { at: 28.43, title: "Why desks lend off chain", body: "A visible liquidation line shows traders where you become a forced seller." },
   { at: 45.77, title: "Two wallets in one tab", body: "The browser makes both keys and encrypts the terms itself." },
   { at: 63.9, title: "Collateral and the draw", body: "The escrow checks the opening ratio on ciphertexts and pays out." },

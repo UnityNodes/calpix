@@ -4,14 +4,15 @@ import Link from "next/link";
 import { ArrowCounterClockwiseIcon, ArrowUpRightIcon, PlayIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { DitherGlyph } from "@/components/bit/glyph";
-import { LAB, PRICES, bracket, callPrice, shortAt, type Bracket } from "@/lib/leak";
+import { LAB, PRICES, bracket, callPrice, crossingAt, shortAt, type Bracket } from "@/lib/leak";
 
 const TICK_MS = 140;
 const SPAN = LAB.from - LAB.to;
 const REPO = "https://github.com/UnityNodes/calpix/blob/master";
 const TESTS = [
-  { name: "test_probe_publishedBitsBracketTheCallPrice", says: "31 published checks put the call price between $500 and $510." },
-  { name: "test_probe_sealedBitsLeaveTheCallPriceUnknown", says: "The same 31 checks, sealed: no bound at all, status still Active." },
+  { name: "test_probe_aLenderWhoActsRevealsTheCallPriceOnlyAtTheCrossing", says: "The lender acts on every short answer. An outsider has only a ceiling until the call, and a $10 window after it." },
+  { name: "test_probe_publishedBitsBracketTheCallPrice", says: "If every answer were public, 31 of them would give the same window without the loan ever being called." },
+  { name: "test_probe_sealedBitsLeaveTheCallPriceUnknown", says: "If the lender never acts, 31 sealed answers give nothing: the status stays Active even below the line." },
   { name: "test_sealedCheck_publicTranscriptIsTheSameWhetherCoveredOrShort", says: "A sealed check emits the same events whether the loan is covered or short." },
 ];
 
@@ -47,11 +48,12 @@ function Track({ range, tone, mark }: { range: Bracket | null; tone: "coral" | "
 }
 
 function Strip({ collateral, count, sealed }: { collateral: number; count: number; sealed: boolean }) {
+  const crossing = crossingAt(collateral);
   return (
     <div className="grid h-12 grid-cols-[repeat(31,minmax(0,1fr))] items-end gap-px sm:gap-0.5" aria-hidden="true">
       {PRICES.map((price, i) => {
-        if (i >= count) return <span key={price} className="h-full border border-crease" />;
-        if (sealed) return <span key={price} className="leak-sealed h-full" />;
+        if (i >= count || (sealed && i > crossing)) return <span key={price} className="h-full border border-crease" />;
+        if (sealed && i < crossing) return <span key={price} className="leak-sealed h-full" />;
         return shortAt(collateral, price) ? <span key={price} className="h-full bg-coral" /> : <span key={price} className="h-2/5 bg-tide" />;
       })}
     </div>
@@ -85,18 +87,20 @@ export function LeakLab() {
     setPlaying(true);
   };
 
-  const seen = bracket(collateral, count);
+  const crossing = crossingAt(collateral);
+  const called = count > crossing;
+  const seen = bracket(collateral, Math.min(count, crossing + 1));
   const truth = callPrice(collateral);
   const last = count ? PRICES[count - 1] : null;
-  const width = seen.lo !== null && seen.hi !== null ? seen.hi - seen.lo : null;
+  const headStart = LAB.from - PRICES[crossing];
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-10">
       <header>
         <h1 className="font-display text-[clamp(1.5rem,8vw,3.4rem)] leading-none font-extrabold text-peach uppercase">Leak Lab</h1>
         <p className="mt-3 max-w-[62ch] text-sm text-paper/75">
-          A margin check answers one question: is the collateral still enough at today&apos;s price? Publish every answer and the answers add up to the
-          loan&apos;s liquidation price. Run the same 31 checks both ways and see what an outsider learns.
+          On a public loan anyone can work out the price that triggers the margin call, long before the market gets there. Walk the price down over the same
+          loan, public and on Calpix, and see what an outsider knows at each step.
         </p>
       </header>
 
@@ -130,7 +134,7 @@ export function LeakLab() {
         <div className="flex flex-wrap gap-3">
           <button type="button" className="cx-btn cx-btn-solid" onClick={run} disabled={running}>
             <PlayIcon weight="fill" aria-hidden="true" />
-            {done ? "Run again" : "Run 31 checks"}
+            {done ? "Run again" : "Walk the price down"}
           </button>
           <button type="button" className="cx-btn" onClick={reset} disabled={count === 0}>
             <ArrowCounterClockwiseIcon aria-hidden="true" />
@@ -147,8 +151,8 @@ export function LeakLab() {
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2">
         <section className="leaf min-w-0 border-coral/50 p-5 md:p-6">
-          <h2 className="font-display text-lg font-bold text-coral uppercase">Every check public</h2>
-          <p className="mt-1 text-sm text-paper/70">The naive design: each answer lands on chain as a bit anyone can read.</p>
+          <h2 className="font-display text-lg font-bold text-coral uppercase">A public loan</h2>
+          <p className="mt-1 text-sm text-paper/70">Collateral, debt and the call line are readable, so the call price is simple division.</p>
           <div className="mt-5">
             <Strip collateral={collateral} count={count} sealed={false} />
             <p className="mt-2 flex gap-4 font-mono text-[11px] text-dim">
@@ -162,37 +166,49 @@ export function LeakLab() {
           </div>
           <div className="mt-6">
             <p className="mb-2 text-sm text-paper/85">
-              Outsider&apos;s notebook: call price is <span className="font-semibold text-coral">{known(seen)}</span>
+              Outsider&apos;s notebook: call price is <span className="font-semibold text-coral">{usd(truth)}</span>
             </p>
-            <Track range={seen} tone="coral" mark={done ? truth : undefined} />
+            <Track range={{ lo: truth, hi: truth }} tone="coral" mark={truth} />
           </div>
           <p className="mt-5 text-sm text-paper/70">
-            {done && width !== null
-              ? `Found. ${total} bits narrowed the call price to a ${usd(width)} window, and the real one, ${usd(truth)}, sits inside it.`
-              : "Each 0 lowers the ceiling. The first 1 sets the floor."}
+            Known from the first block. A trader has the whole fall from {usd(LAB.from)}, {usd(headStart)} of it, to prepare for the forced sale.
           </p>
         </section>
 
         <section className="leaf min-w-0 border-tide/50 p-5 md:p-6">
-          <h2 className="font-display text-lg font-bold text-tide uppercase">Calpix: checks sealed</h2>
-          <p className="mt-1 text-sm text-paper/70">The escrow compares encrypted numbers. The answer is a ciphertext only the lender and the borrower can open.</p>
+          <h2 className="font-display text-lg font-bold text-tide uppercase">The same loan on Calpix</h2>
+          <p className="mt-1 text-sm text-paper/70">The escrow compares encrypted numbers. Each answer stays sealed until the lender has to act on it.</p>
           <div className="mt-5">
             <Strip collateral={collateral} count={count} sealed />
-            <p className="mt-2 font-mono text-[11px] text-dim">
-              <span className="leak-sealed mr-1.5 inline-block h-3 w-2.5 align-middle" />
-              sealed answer, same shape for 0 and 1
+            <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-dim">
+              <span>
+                <span className="leak-sealed mr-1.5 inline-block h-3 w-2.5 align-middle" />
+                sealed answer
+              </span>
+              <span>
+                <span className="mr-1.5 inline-block h-3 w-2.5 bg-coral align-middle" />
+                the one published bit
+              </span>
             </p>
           </div>
           <div className="mt-6">
             <p className="mb-2 text-sm text-paper/85">
-              Outsider&apos;s notebook: call price is <span className="font-semibold text-tide">unknown</span>
+              Outsider&apos;s notebook: call price is <span className="font-semibold text-tide">{known(seen)}</span>
             </p>
-            <Track range={null} tone="tide" />
+            <Track range={count ? seen : null} tone="tide" />
           </div>
           <div className="mt-5 flex items-center gap-4">
-            <DitherGlyph text="0" tone="tide" cell={3} className="h-12 w-12 shrink-0" label="public bit 0, no margin call in force" />
+            <DitherGlyph
+              text={called ? "1" : "0"}
+              tone={called ? "coral" : "tide"}
+              cell={3}
+              className="h-12 w-12 shrink-0"
+              label={called ? "public bit 1, margin call in force" : "public bit 0, no margin call in force"}
+            />
             <p className="text-sm text-paper/70">
-              {done ? `${total} checks later the public bit still reads 0 and the outsider has no bound at all.` : "The one public bit stays 0: no margin call in force."}
+              {called
+                ? `The margin call at ${usd(PRICES[crossing])} shows where the line was, once the price has crossed it. The size of the loan and the collateral stay sealed.`
+                : "No margin call yet. If the lender always acts, that silence says the line is lower than today's price, and nothing about how much lower."}
             </p>
           </div>
         </section>
@@ -203,8 +219,11 @@ export function LeakLab() {
           <h2 className="font-mono text-[11px] tracking-[0.2em] text-dim uppercase">What Calpix still shows</h2>
           <ul className="mt-4 grid gap-3 text-sm text-paper/80">
             <li>
-              One bit, when the status moves. A party publishes a check only to call margin or liquidate, and at that moment everyone learns the loan is
-              short at the current price. The contract needs that bit to enforce anything.
+              One bit, when the status moves. At that moment everyone learns the loan is short at the current price. The contract needs that bit to enforce
+              anything.
+            </li>
+            <li>
+              Silence. A loan that stays Active while the price falls tells an outsider who trusts the lender to act that the line has not been crossed yet.
             </li>
             <li>That a check happened, and who asked for it. The transaction is public, the answer is not.</li>
             <li>Six checks per party per agreement per hour, so neither side can sweep the other&apos;s numbers with a fast series either.</li>
@@ -214,7 +233,7 @@ export function LeakLab() {
         <div className="leaf p-5 md:p-6">
           <h2 className="font-mono text-[11px] tracking-[0.2em] text-dim uppercase">Check it against the contract</h2>
           <p className="mt-4 text-sm text-paper/80">
-            This page replays the arithmetic in your browser. The proof runs against the escrow itself, with the same loan and the same 31 prices:
+            This page replays the arithmetic in your browser. The proof runs against the escrow itself, with the same loan, starting at 30 cWBNB, and the same 31 prices:
           </p>
           <pre className="mt-3 overflow-x-auto border border-crease bg-deep p-3 font-mono text-[12px] text-paper">forge test --match-test &quot;test_probe|test_sealedCheck&quot; -vv</pre>
           <ul className="mt-4 grid gap-3">

@@ -4,7 +4,7 @@ import { parseEventLogs, type Abi, type Address, type Hex, type WalletClient } f
 import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 import { ctokenAbi, demoFeedsAbi, erc20Abi, feedAbi } from "./abi";
-import { CHECK, publicClient, readAgreement, readDemoFeed, type Status } from "./chain";
+import { CHECK, publicClient, readAgreement, readDemoFeed, readPending, type Status } from "./chain";
 import { ADDR, DEMO_AUDITOR, NO_CAP } from "./config";
 import { escrowAbi } from "./escrow-abi";
 import { encrypt64With, localWallet, revealBit, unseal } from "./fhe";
@@ -45,6 +45,8 @@ const GAS_PRICE = 100_000_000n;
 const TRANSFER_GAS = 21_000n;
 const RECEIPT_POLL_MS = 1000;
 const RECEIPT_TIMEOUT_MS = 120_000;
+const STATUS_WAIT_MS = 15_000;
+const SEAL_SECONDS = 840;
 const OPERATOR_UNTIL = 2 ** 48 - 1;
 const AUDITOR_SECONDS = 7 * 86400;
 const PRICE_DECIMALS = 10n ** 8n;
@@ -113,9 +115,26 @@ function send(wallet: WalletClient, call: Call) {
 
 const hashOf = async (wallet: WalletClient, call: Call) => (await send(wallet, call)).transactionHash;
 
+const statusOf = async (id: number) => (await readAgreement(BigInt(id))).status;
+
 async function expectStatus(id: number, want: Status) {
-  const got = (await readAgreement(BigInt(id))).status;
+  const until = Date.now() + STATUS_WAIT_MS;
+  let got = await statusOf(id);
+  while (got !== want && Date.now() < until) {
+    await new Promise((r) => setTimeout(r, RECEIPT_POLL_MS));
+    got = await statusOf(id);
+  }
   if (got !== want) throw new Error(`The escrow says ${got}, expected ${want}.`);
+}
+
+const isAccepted = (id: number) => publicClient.readContract({ ...escrow, functionName: "isAccepted", args: [BigInt(id)] });
+
+async function publishOnce(wallet: WalletClient, id: number) {
+  const check = await readPending(BigInt(id), wallet.account!.address);
+  if (check.publishedAt > 0) return {};
+  const expired = check.kind === "None" || check.requestedAt + SEAL_SECONDS <= now();
+  if (expired) await hashOf(wallet, { ...escrow, functionName: "requestCheck", args: [BigInt(id), CHECK.Call] });
+  return { hash: await hashOf(wallet, { ...escrow, functionName: "publish", args: [BigInt(id)] }) };
 }
 
 async function sealedCall(wallet: WalletClient, values: bigint[], call: (handles: Hex[], proof: Hex) => Call, contract?: Address) {
@@ -124,18 +143,26 @@ async function sealedCall(wallet: WalletClient, values: bigint[], call: (handles
 }
 
 async function readBit(wallet: WalletClient, id: number) {
-  const handle = (await publicClient.readContract({ ...escrow, functionName: "pendingResult", args: [BigInt(id)] })) as Hex;
+  const handle = (await publicClient.readContract({ ...escrow, functionName: "pendingResult", args: [BigInt(id), wallet.account!.address] })) as Hex;
   const t0 = Date.now();
   const out = await unseal(wallet, [{ handle, contract: ADDR.escrow }]);
   return { short: out[handle] !== 0n, took: seconds(t0) };
 }
 
 async function settleBit(wallet: WalletClient, id: number) {
-  const handle = (await publicClient.readContract({ ...escrow, functionName: "pendingResult", args: [BigInt(id)] })) as Hex;
+  const handle = (await publicClient.readContract({ ...escrow, functionName: "pendingResult", args: [BigInt(id), wallet.account!.address] })) as Hex;
   const t0 = Date.now();
   const { result, proof } = await revealBit(handle, wallet);
   const took = seconds(t0);
-  return { bit: result, took, hash: await hashOf(wallet, { ...escrow, functionName: "settle", args: [BigInt(id), result, proof] }) };
+  return { bit: result, took, hash: await hashOf(wallet, { ...escrow, functionName: "settle", args: [BigInt(id), wallet.account!.address, result, proof] }) };
+}
+
+async function settleSeizure(wallet: WalletClient, id: number) {
+  const [, handle] = (await publicClient.readContract({ ...escrow, functionName: "seizingOf", args: [BigInt(id)] })) as [bigint, Hex];
+  const t0 = Date.now();
+  const { result, proof } = await revealBit(handle, wallet);
+  const took = seconds(t0);
+  return { took, hash: await hashOf(wallet, { ...escrow, functionName: "settleSeize", args: [BigInt(id), result, proof] }) };
 }
 
 function sweep(wallet: WalletClient, to: Address) {
@@ -175,7 +202,7 @@ const publish = (who: "lender" | "borrower"): Sub => ({
   key: "publish",
   label: `The ${who} publishes the answer`,
   work: async (run) => ({
-    hash: await hashOf(walletsOf(run)[who], { ...escrow, functionName: "publish", args: [BigInt(run.id!)] }),
+    ...(await publishOnce(walletsOf(run)[who], run.id!)),
     said: "From this transaction on, anyone may ask Zama's KMS to decrypt this one bit. Nothing else becomes public.",
   }),
 });
@@ -184,6 +211,7 @@ const settle = (who: "lender" | "borrower", label: string, want: Status, said: (
   key: "settle",
   label,
   work: async (run) => {
+    if ((await statusOf(run.id!)) === want) return { patch: await patch(run.id!) };
     const { bit, took, hash } = await settleBit(walletsOf(run)[who], run.id!);
     await expectStatus(run.id!, want);
     return { hash, said: said(bit, took), patch: await patch(run.id!) };
@@ -225,8 +253,8 @@ export const PLANS: Record<Action, Sub[]> = {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ lender: privateKeyToAddress(run.keys!.lender), borrower: privateKeyToAddress(run.keys!.borrower) }),
         });
-        const body = await res.json();
-        if (!res.ok) throw new Error(body.error ?? "The demo could not send the test funds.");
+        const body = await res.json().catch(() => ({ error: "The demo answered too slowly. Try this step again: it will not send the funds twice." }));
+        if (!res.ok || !body.hashes) throw new Error(body.error ?? "The demo could not send the test funds.");
         return {
           hash: body.hashes[0],
           patch: { pool: body.returnTo },
@@ -317,6 +345,7 @@ export const PLANS: Record<Action, Sub[]> = {
       key: "accept",
       label: "Borrower accepts the exact terms hash",
       work: async (run) => {
+        if (await isAccepted(run.id!)) return {};
         const termsHash = await publicClient.readContract({ ...escrow, functionName: "termsHashOf", args: [BigInt(run.id!)] });
         return { hash: await hashOf(walletsOf(run).borrower, { ...escrow, functionName: "accept", args: [BigInt(run.id!), termsHash] }) };
       },
@@ -334,6 +363,7 @@ export const PLANS: Record<Action, Sub[]> = {
       key: "draw",
       label: "Borrower draws the loan",
       work: async (run) => {
+        if ((await statusOf(run.id!)) === "Active") return {};
         const hash = await hashOf(walletsOf(run).borrower, { ...escrow, functionName: "draw", args: [BigInt(run.id!)] });
         await expectStatus(run.id!, "Active");
         return { hash, said: "The escrow compared collateral with the opening line under encryption, then paid out. The chain saw a draw, not how much." };
@@ -388,16 +418,20 @@ export const PLANS: Record<Action, Sub[]> = {
     {
       key: "liquidate",
       label: "Lender liquidates",
-      work: async (run) => ({
-        hash: await hashOf(walletsOf(run).lender, { ...escrow, functionName: "liquidate", args: [BigInt(run.id!)] }),
-        said: "The escrow computed the seized amount and the refund under encryption and published one bit: is the loan still short right now?",
-      }),
+      work: async (run) => {
+        if ((await readAgreement(BigInt(run.id!))).seizingAt > 0) return {};
+        return {
+          hash: await hashOf(walletsOf(run).lender, { ...escrow, functionName: "liquidate", args: [BigInt(run.id!)] }),
+          said: "The escrow computed the seized amount and the refund under encryption and published one bit: is the loan still short right now?",
+        };
+      },
     },
     {
       key: "seize",
       label: "Zama's KMS confirms and the escrow splits the collateral",
       work: async (run) => {
-        const { took, hash } = await settleBit(walletsOf(run).lender, run.id!);
+        if ((await statusOf(run.id!)) === "Liquidated") return { patch: { cureDeadline: null } };
+        const { took, hash } = await settleSeizure(walletsOf(run).lender, run.id!);
         await expectStatus(run.id!, "Liquidated");
         return { hash, patch: { cureDeadline: null }, said: `Confirmed in ${took} s. The lender received debt plus a 5% penalty in cWBNB and the borrower the rest. Both transfers carry encrypted amounts.` };
       },
@@ -422,6 +456,7 @@ export const PLANS: Record<Action, Sub[]> = {
       label: "Zama's KMS signs \"repaid\" and the escrow returns the collateral",
       work: async (run) => {
         const { borrower } = walletsOf(run);
+        if ((await statusOf(run.id!)) === "Closed") return {};
         const [, handle] = (await publicClient.readContract({ ...escrow, functionName: "closingOf", args: [BigInt(run.id!)] })) as [bigint, Hex];
         const t0 = Date.now();
         const { result, proof } = await revealBit(handle, borrower);

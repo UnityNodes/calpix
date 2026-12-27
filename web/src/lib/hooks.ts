@@ -49,7 +49,16 @@ export function useRunner() {
         await publicClient.simulateContract({ ...call, account: address } as never);
         const hash = await wallet.writeContract({ ...call, account: address, chain: bscTestnet } as never);
         mark(label, { hash });
-        const receipt = await publicClient.waitForTransactionReceipt({ hash, pollingInterval: 1500, retryCount: 40 });
+        let replaced = false;
+        const receipt = await publicClient.waitForTransactionReceipt({
+          hash,
+          pollingInterval: 1500,
+          retryCount: 40,
+          onReplaced: ({ reason }) => {
+            replaced = reason !== "repriced";
+          },
+        });
+        if (replaced) throw new Error(`${label} was cancelled in the wallet`);
         if (receipt.status !== "success") throw new Error(`${label} reverted`);
         mark(label, { state: "done", hash });
         return receipt;

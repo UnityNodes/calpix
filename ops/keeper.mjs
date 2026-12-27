@@ -1,6 +1,6 @@
 import { renameSync, writeFileSync } from "node:fs";
 import { formatEther, parseEther } from "ethers";
-import { CHECK, checkAndSettle, escrow, finish, GAS, lender, log, provider, send, settlePending, status } from "./lib.mjs";
+import { CHECK, checkAndSettle, escrow, finish, GAS, lender, log, provider, send, settlePending, settleSeize, status } from "./lib.mjs";
 import { alert } from "./alert.mjs";
 
 const REQUEST_TTL = 3600;
@@ -49,11 +49,23 @@ async function checksLeft(id) {
 }
 
 async function settleIfPublished(id) {
-  const [kind, , publishedAt] = await escrow(me).pendingOf(id);
+  const [seizingAt] = await escrow(me).seizingOf(id);
+  if (Number(seizingAt) !== 0 && now() <= Number(seizingAt) + REQUEST_TTL) {
+    log(`#${id}: a seizure is waiting for its answer, settling it`);
+    await settleSeize(me, id);
+    return true;
+  }
+  const [kind, requestedAt, publishedAt] = await escrow(me).pendingOf(id, me.address);
   if (Number(kind) === 0 || Number(publishedAt) === 0) return false;
-  if (now() > Number(publishedAt) + REQUEST_TTL) return false;
+  if (now() > Number(requestedAt) + REQUEST_TTL) return false;
   log(`#${id}: a published answer is waiting, settling it`);
-  await settlePending(me, id);
+  try {
+    await settlePending(me, id);
+  } catch (e) {
+    if (e.revert?.name !== "Superseded") throw e;
+    log(`#${id}: a newer answer was settled first, moving on`);
+    return false;
+  }
   return true;
 }
 
@@ -93,9 +105,14 @@ async function tend(id) {
         ? await enforcementCheck(id)
         : await routineCheck(id, CHECK.Liquidation, `MarginCall, ${deadline - now()} s left to cure, checking the liquidation line`);
   } else if (st === "Liquidatable") {
+    const from = Number(await escrow(me).liquidateFromOf(id));
+    if (now() <= from) {
+      log(`#${id}: the last seizure got no answer, the borrower has ${from - now()} s to act before the next one`);
+      return;
+    }
     log(`#${id}: Liquidatable, liquidating`);
     await send("liquidate", escrow(me).liquidate(id, GAS));
-    await settlePending(me, id);
+    await settleSeize(me, id);
     acted = true;
   } else if (st === "Liquidated" || st === "Closed") {
     mine.delete(id);

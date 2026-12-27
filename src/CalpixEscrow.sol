@@ -70,17 +70,24 @@ contract CalpixEscrow is ZamaMultiChainConfig {
 
     struct Pending {
         Check kind;
-        address requester;
         uint64 requestedAt;
         uint64 publishedAt;
+        uint64 seq;
         ebool result;
-        euint64 seize;
-        euint64 refund;
     }
 
     struct Closing {
         uint64 requestedAt;
         ebool result;
+    }
+
+    struct Seizing {
+        uint64 requestedAt;
+        uint64 seq;
+        bool atCall;
+        ebool result;
+        euint64 seize;
+        euint64 refund;
     }
 
     struct Auditor {
@@ -93,21 +100,26 @@ contract CalpixEscrow is ZamaMultiChainConfig {
     struct Agreement {
         Terms terms;
         Book book;
-        Pending pending;
+        mapping(address requester => Pending) pending;
         Closing closing;
+        Seizing seizing;
         Auditor auditor;
         Status status;
         bool accepted;
         uint64 cureDeadline;
         uint64 dueAt;
+        uint64 checkSeq;
+        uint64 coveredSeq;
+        uint64 shortSeq;
+        uint64 liquidateFrom;
     }
 
     uint256 public constant BPS = 10_000;
     uint64 public constant MAX_RATIO_BPS = 1_000_000;
     uint256 public constant MAX_PENALTY_BPS = 2_000;
     uint256 public constant REQUEST_TTL = 1 hours;
+    uint256 public constant SEIZE_RETRY_AFTER = 2 hours;
     uint256 public constant SEAL_TTL = 15 minutes;
-    uint256 public constant CHECK_HOLD = 5 minutes;
     uint256 public constant CHECKS_PER_HOUR = 6;
     uint256 public constant CHECK_WINDOW = 1 hours;
     uint64 public constant MAX_PRINCIPAL = 1 << 62;
@@ -116,6 +128,7 @@ contract CalpixEscrow is ZamaMultiChainConfig {
     uint8 public constant MAX_DECIMALS_GAP = 5;
 
     uint256 public agreementCount;
+    mapping(address token => bool) public isListedToken;
 
     mapping(uint256 => Agreement) private _agreements;
     mapping(address borrower => mapping(address debtToken => euint128)) private _owed;
@@ -154,6 +167,18 @@ contract CalpixEscrow is ZamaMultiChainConfig {
     error UnknownAgreement();
     error TermsChanged();
     error CheckLimit();
+    error Superseded();
+    error SeizureCooldown();
+    error PastDue();
+    error UnlistedToken();
+    error ForeignAmount();
+
+    constructor(address[] memory tokens) {
+        for (uint256 i; i < tokens.length; ++i) {
+            if (tokens[i].code.length == 0) revert UnlistedToken();
+            isListedToken[tokens[i]] = true;
+        }
+    }
 
     function open(
         OpenParams calldata p,
@@ -167,9 +192,8 @@ contract CalpixEscrow is ZamaMultiChainConfig {
     ) external returns (uint256 id) {
         if (p.borrower == address(0) || p.borrower == msg.sender) revert InvalidParty();
         if (p.auditor == msg.sender || p.auditor == p.borrower) revert InvalidParty();
-        if (p.collateralToken == address(0) || p.debtToken == address(0) || p.priceFeed == address(0)) {
-            revert InvalidTerms();
-        }
+        if (!isListedToken[p.collateralToken] || !isListedToken[p.debtToken]) revert UnlistedToken();
+        if (p.priceFeed == address(0)) revert InvalidTerms();
         if (p.penaltyBps > MAX_PENALTY_BPS || p.cureWindow == 0 || p.term == 0) revert InvalidTerms();
         if (p.maxPriceAge == 0 || p.maxPriceAge > MAX_PRICE_AGE) revert InvalidTerms();
         (uint64 collateralScale, uint64 debtScale) = _scales(p.collateralToken, p.debtToken);
@@ -243,7 +267,7 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         euint64 requested = FHE.fromExternal(amount, proof);
         IERC7984 token = a.terms.collateralToken;
         FHE.allowTransient(requested, address(token));
-        euint64 received = token.confidentialTransferFrom(msg.sender, address(this), requested);
+        euint64 received = _own(token, token.confidentialTransferFrom(msg.sender, address(this), requested));
         a.book.collateral = _share(a, FHE.add(a.book.collateral, received));
         emit CollateralPosted(id);
     }
@@ -263,7 +287,7 @@ contract CalpixEscrow is ZamaMultiChainConfig {
 
         IERC7984 token = a.terms.debtToken;
         FHE.allowTransient(amount, address(token));
-        euint64 paid = token.confidentialTransferFrom(a.terms.lender, a.terms.borrower, amount);
+        euint64 paid = _own(token, token.confidentialTransferFrom(a.terms.lender, a.terms.borrower, amount));
 
         euint64 fee = FHE.select(FHE.gt(paid, uint64(0)), a.book.fee, FHE.asEuint64(0));
         euint64 debt = FHE.add(paid, fee);
@@ -283,6 +307,10 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         ebool held = FHE.le(requested, a.book.collateral);
         euint64 remaining = FHE.sub(a.book.collateral, FHE.select(held, requested, FHE.asEuint64(0)));
         ebool ok = FHE.and(held, _covers(a, remaining, a.book.debt, a.book.initBps, _price(a)));
+        if (a.status == Status.Active) {
+            if (block.timestamp > a.dueAt) revert PastDue();
+            ok = FHE.and(ok, FHE.not(_overCap(a)));
+        }
         euint64 released = FHE.select(ok, requested, FHE.asEuint64(0));
 
         a.book.collateral = _share(a, FHE.sub(a.book.collateral, released));
@@ -298,7 +326,7 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         euint64 capped = FHE.min(FHE.fromExternal(amount, proof), a.book.debt);
         IERC7984 token = a.terms.debtToken;
         FHE.allowTransient(capped, address(token));
-        euint64 paid = token.confidentialTransferFrom(msg.sender, a.terms.lender, capped);
+        euint64 paid = _own(token, token.confidentialTransferFrom(msg.sender, a.terms.lender, capped));
 
         a.book.debt = _share(a, FHE.sub(a.book.debt, paid));
         _setOwed(a, FHE.sub(_owedBy(a), FHE.asEuint128(paid)));
@@ -309,7 +337,7 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         Agreement storage a = _get(id);
         if (kind == Check.Close) return _requestClose(id, a);
         if (msg.sender != a.terms.lender && msg.sender != a.terms.borrower) revert NotParty();
-        _requireSlotFree(a);
+        _requireNoLiveSeize(a);
         _spendCheck(id);
 
         ebool result;
@@ -322,13 +350,17 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         } else {
             revert InvalidTerms();
         }
-        _setPending(id, a, kind, result, false);
+        _shareBit(a, result);
+        a.pending[msg.sender] = Pending({
+            kind: kind, requestedAt: uint64(block.timestamp), publishedAt: 0, seq: ++a.checkSeq, result: result
+        });
+        emit CheckSealed(id, kind, FHE.toBytes32(result));
     }
 
     function publish(uint256 id) external {
         Agreement storage a = _get(id);
         if (msg.sender != a.terms.lender && msg.sender != a.terms.borrower) revert NotParty();
-        Pending storage p = a.pending;
+        Pending storage p = a.pending[msg.sender];
         if (p.kind == Check.None) revert NoPendingCheck();
         if (p.publishedAt != 0) revert AlreadyPublished();
         if (block.timestamp > p.requestedAt + SEAL_TTL) revert RequestExpired();
@@ -342,9 +374,12 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         if (msg.sender != a.terms.lender) revert NotLender();
         _requireStatus(a, _bit(Status.Liquidatable));
         _requireNoLiveSeize(a);
+        if (block.timestamp < a.liquidateFrom) revert SeizureCooldown();
+        a.liquidateFrom = uint64(block.timestamp + SEIZE_RETRY_AFTER);
 
         uint256 price = _price(a);
-        ebool stillShort = _cureWindowOver(a) ? _shortAtCall(a) : _shortAtLiquidation(a);
+        bool atCall = _cureWindowOver(a);
+        ebool stillShort = atCall ? _shortAtCall(a) : _shortAtLiquidation(a);
 
         euint128 owed = FHE.mul(
             FHE.asEuint128(a.book.debt), uint128(DEBT_PRICE_SCALE * (BPS + a.terms.penaltyBps) * a.terms.debtScale)
@@ -355,28 +390,53 @@ contract CalpixEscrow is ZamaMultiChainConfig {
 
         FHE.allowThis(seize);
         FHE.allowThis(refund);
-        a.pending.seize = seize;
-        a.pending.refund = refund;
-        _setPending(id, a, Check.Seize, stillShort, true);
+        _shareBit(a, stillShort);
+        FHE.makePubliclyDecryptable(stillShort);
+        a.seizing = Seizing({
+            requestedAt: uint64(block.timestamp),
+            seq: ++a.checkSeq,
+            atCall: atCall,
+            result: stillShort,
+            seize: seize,
+            refund: refund
+        });
+        emit CheckRequested(id, Check.Seize, FHE.toBytes32(stillShort));
     }
 
-    function settle(uint256 id, bool result, bytes calldata decryptionProof) external {
+    function settle(uint256 id, address requester, bool result, bytes calldata decryptionProof) external {
         Agreement storage a = _get(id);
-        Pending memory p = a.pending;
+        Pending memory p = a.pending[requester];
         if (p.kind == Check.None) revert NoPendingCheck();
         if (p.publishedAt == 0) revert NotPublished();
-        if (block.timestamp > p.publishedAt + REQUEST_TTL) revert RequestExpired();
+        if (block.timestamp > p.requestedAt + REQUEST_TTL) revert RequestExpired();
+        _requireNoLiveSeize(a);
+        _requireStatus(a, _bit(Status.Active) | _bit(Status.MarginCall) | _bit(Status.Liquidatable));
 
-        bytes32[] memory handles = new bytes32[](1);
-        handles[0] = FHE.toBytes32(p.result);
-        FHE.checkSignatures(handles, abi.encode(result), decryptionProof);
-        delete a.pending;
+        _verify(p.result, result, decryptionProof);
+        delete a.pending[requester];
 
-        if (p.kind == Check.Call) _settleCall(a, result);
-        else if (p.kind == Check.Liquidation) _settleLiquidation(a, result);
-        else _settleSeize(a, p, result);
+        if (p.kind == Check.Call) _settleCall(a, p.seq, result);
+        else _settleLiquidation(a, p.seq, result);
 
         emit CheckSettled(id, p.kind, result, a.status);
+    }
+
+    function settleSeize(uint256 id, bool short, bytes calldata decryptionProof) external {
+        Agreement storage a = _get(id);
+        Seizing memory s = a.seizing;
+        if (s.requestedAt == 0) revert NoPendingCheck();
+        if (block.timestamp > s.requestedAt + REQUEST_TTL) revert RequestExpired();
+
+        _verify(s.result, short, decryptionProof);
+        delete a.seizing;
+
+        if (short) {
+            _seize(a, s);
+        } else {
+            a.liquidateFrom = 0;
+            _returnFromLiquidatable(a, s);
+        }
+        emit CheckSettled(id, Check.Seize, short, a.status);
     }
 
     function settleClose(uint256 id, bool repaid, bytes calldata decryptionProof) external {
@@ -385,13 +445,11 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         if (c.requestedAt == 0) revert NoPendingCheck();
         if (block.timestamp > c.requestedAt + REQUEST_TTL) revert RequestExpired();
 
-        bytes32[] memory handles = new bytes32[](1);
-        handles[0] = FHE.toBytes32(c.result);
-        FHE.checkSignatures(handles, abi.encode(repaid), decryptionProof);
+        _verify(c.result, repaid, decryptionProof);
         delete a.closing;
 
         if (repaid) {
-            delete a.pending;
+            _clearChecks(a);
             euint64 collateral = a.book.collateral;
             a.book.collateral = _share(a, FHE.asEuint64(0));
             a.status = Status.Closed;
@@ -451,13 +509,26 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         return (CHECKS_PER_HOUR - b.used, uint64(b.windowStart + CHECK_WINDOW));
     }
 
-    function pendingOf(uint256 id) external view returns (Check kind, uint64 requestedAt, uint64 publishedAt) {
-        Pending storage p = _agreements[id].pending;
+    function pendingOf(uint256 id, address requester)
+        external
+        view
+        returns (Check kind, uint64 requestedAt, uint64 publishedAt)
+    {
+        Pending storage p = _agreements[id].pending[requester];
         return (p.kind, p.requestedAt, p.publishedAt);
     }
 
-    function pendingResult(uint256 id) external view returns (ebool) {
-        return _agreements[id].pending.result;
+    function pendingResult(uint256 id, address requester) external view returns (ebool) {
+        return _agreements[id].pending[requester].result;
+    }
+
+    function liquidateFromOf(uint256 id) external view returns (uint64) {
+        return _agreements[id].liquidateFrom;
+    }
+
+    function seizingOf(uint256 id) external view returns (uint64 requestedAt, ebool result) {
+        Seizing storage s = _agreements[id].seizing;
+        return (s.requestedAt, s.result);
     }
 
     function closingOf(uint256 id) external view returns (uint64 requestedAt, ebool result) {
@@ -502,51 +573,65 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         return (b.initBps, b.callBps, b.liqBps);
     }
 
-    function _settleCall(Agreement storage a, bool short) private {
-        if (a.status == Status.Liquidatable) {
-            if (!short) {
-                a.status = Status.Active;
-                a.cureDeadline = 0;
-            }
-            return;
-        }
-        if (a.status == Status.Active) {
-            if (short) {
+    function _settleCall(Agreement storage a, uint64 seq, bool short) private {
+        if (short) {
+            _markShort(a, seq);
+            if (a.status == Status.Active) {
                 a.status = Status.MarginCall;
                 a.cureDeadline = uint64(block.timestamp + a.terms.cureWindow);
+            } else if (a.status == Status.MarginCall && block.timestamp >= a.cureDeadline) {
+                a.status = Status.Liquidatable;
             }
             return;
         }
-        if (!short) {
-            a.status = Status.Active;
+        if (seq < a.shortSeq) revert Superseded();
+        if (seq > a.coveredSeq) a.coveredSeq = seq;
+        a.status = Status.Active;
+        a.cureDeadline = 0;
+        a.liquidateFrom = 0;
+    }
+
+    function _settleLiquidation(Agreement storage a, uint64 seq, bool short) private {
+        if (!short) return;
+        _markShort(a, seq);
+        a.status = Status.Liquidatable;
+    }
+
+    function _markShort(Agreement storage a, uint64 seq) private {
+        if (seq < a.coveredSeq) revert Superseded();
+        if (seq > a.shortSeq) a.shortSeq = seq;
+    }
+
+    function _returnFromLiquidatable(Agreement storage a, Seizing memory s) private {
+        if (s.atCall) {
+            a.coveredSeq = s.seq;
             a.cureDeadline = 0;
-        } else if (block.timestamp >= a.cureDeadline) {
-            a.status = Status.Liquidatable;
         }
+        a.status = a.cureDeadline == 0 ? Status.Active : Status.MarginCall;
     }
 
-    function _settleLiquidation(Agreement storage a, bool short) private {
-        if (short) a.status = Status.Liquidatable;
-    }
-
-    function _settleSeize(Agreement storage a, Pending memory p, bool short) private {
-        if (!short) {
-            if (a.cureDeadline != 0 && block.timestamp < a.cureDeadline) {
-                a.status = Status.MarginCall;
-            } else {
-                a.status = Status.Active;
-                a.cureDeadline = 0;
-            }
-            return;
-        }
+    function _seize(Agreement storage a, Seizing memory s) private {
         delete a.closing;
+        _clearChecks(a);
         _setOwed(a, FHE.sub(_owedBy(a), FHE.asEuint128(a.book.debt)));
         a.book.collateral = _share(a, FHE.asEuint64(0));
         a.book.debt = _share(a, FHE.asEuint64(0));
         a.status = Status.Liquidated;
         a.cureDeadline = 0;
-        _push(a.terms.collateralToken, a.terms.lender, p.seize);
-        _push(a.terms.collateralToken, a.terms.borrower, p.refund);
+        _push(a.terms.collateralToken, a.terms.lender, s.seize);
+        _push(a.terms.collateralToken, a.terms.borrower, s.refund);
+    }
+
+    function _clearChecks(Agreement storage a) private {
+        delete a.pending[a.terms.lender];
+        delete a.pending[a.terms.borrower];
+        delete a.seizing;
+    }
+
+    function _verify(ebool handle, bool result, bytes calldata decryptionProof) private {
+        bytes32[] memory handles = new bytes32[](1);
+        handles[0] = FHE.toBytes32(handle);
+        FHE.checkSignatures(handles, abi.encode(result), decryptionProof);
     }
 
     function _applyProposedAuditor(uint256 id, Agreement storage a) private {
@@ -584,8 +669,12 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         if (a.dueAt != 0 && block.timestamp > a.dueAt) return FHE.gt(a.book.debt, uint64(0));
         return FHE.or(
             FHE.not(_covers(a, a.book.collateral, a.book.debt, a.book.callBps, _price(a))),
-            FHE.gt(_owedBy(a), FHE.asEuint128(a.book.totalCap))
+            _overCap(a)
         );
+    }
+
+    function _overCap(Agreement storage a) private returns (ebool) {
+        return FHE.gt(_owedBy(a), FHE.asEuint128(a.book.totalCap));
     }
 
     function _shortAtLiquidation(Agreement storage a) private returns (ebool) {
@@ -609,6 +698,7 @@ contract CalpixEscrow is ZamaMultiChainConfig {
 
     function _requestClose(uint256 id, Agreement storage a) private {
         if (msg.sender != a.terms.borrower) revert NotBorrower();
+        if (!a.accepted) revert NotAccepted();
         _requireStatus(a, _bit(Status.Open) | _bit(Status.Active) | _bit(Status.MarginCall) | _bit(Status.Liquidatable));
         ebool repaid = FHE.eq(a.book.debt, FHE.asEuint64(0));
         FHE.allowThis(repaid);
@@ -659,30 +749,23 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         token.confidentialTransfer(to, amount);
     }
 
-    function _setPending(uint256 id, Agreement storage a, Check kind, ebool result, bool publicNow) private {
+    function _own(IERC7984 token, euint64 amount) private view returns (euint64) {
+        if (!FHE.isAllowed(amount, address(token))) revert ForeignAmount();
+        return amount;
+    }
+
+    function _shareBit(Agreement storage a, ebool result) private {
         FHE.allowThis(result);
         FHE.allow(result, a.terms.lender);
         FHE.allow(result, a.terms.borrower);
         Auditor storage au = a.auditor;
         if (au.account != address(0) && block.timestamp <= au.until) FHE.allow(result, au.account);
-        a.pending.kind = kind;
-        a.pending.requester = msg.sender;
-        a.pending.requestedAt = uint64(block.timestamp);
-        a.pending.result = result;
-        if (publicNow) {
-            FHE.makePubliclyDecryptable(result);
-            a.pending.publishedAt = uint64(block.timestamp);
-            emit CheckRequested(id, kind, FHE.toBytes32(result));
-        } else {
-            a.pending.publishedAt = 0;
-            emit CheckSealed(id, kind, FHE.toBytes32(result));
-        }
     }
 
     function _beforeBookChange(uint256 id, Agreement storage a) private {
-        if (a.pending.kind == Check.Seize) {
-            if (block.timestamp <= a.pending.publishedAt + REQUEST_TTL) revert CheckPending();
-            delete a.pending;
+        _requireNoLiveSeize(a);
+        if (a.seizing.requestedAt != 0) {
+            delete a.seizing;
             emit CheckCancelled(id, Check.Seize);
         }
         if (a.closing.requestedAt != 0) {
@@ -724,8 +807,8 @@ contract CalpixEscrow is ZamaMultiChainConfig {
     }
 
     function _requireNoLiveSeize(Agreement storage a) private view {
-        Pending storage p = a.pending;
-        if (p.kind == Check.Seize && block.timestamp <= p.publishedAt + REQUEST_TTL) revert CheckPending();
+        uint64 requestedAt = a.seizing.requestedAt;
+        if (requestedAt != 0 && block.timestamp <= requestedAt + REQUEST_TTL) revert CheckPending();
     }
 
     function _spendCheck(uint256 id) private {
@@ -736,16 +819,5 @@ contract CalpixEscrow is ZamaMultiChainConfig {
         }
         if (b.used >= CHECKS_PER_HOUR) revert CheckLimit();
         b.used += 1;
-    }
-
-    function _requireSlotFree(Agreement storage a) private view {
-        _requireNoLiveSeize(a);
-        Pending storage p = a.pending;
-        if (p.kind == Check.None || p.kind == Check.Seize || p.requester == msg.sender) return;
-        bool live = p.publishedAt == 0
-            ? block.timestamp <= p.requestedAt + SEAL_TTL
-            : block.timestamp <= p.publishedAt + REQUEST_TTL;
-        uint64 heldFrom = p.publishedAt > p.requestedAt ? p.publishedAt : p.requestedAt;
-        if (live && block.timestamp <= heldFrom + CHECK_HOLD) revert CheckPending();
     }
 }
