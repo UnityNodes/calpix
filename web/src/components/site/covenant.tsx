@@ -3,9 +3,16 @@ import Link from "next/link";
 import { EXPLORER } from "@/lib/config";
 import { COVENANT } from "@/lib/proof";
 
+const WHY = [
+  { way: "In public", result: "The sum is easy, but the borrower has to show its whole book to everyone." },
+  { way: "A custodian or a TEE", result: "Someone adds up the loans, and has to be trusted with all of them." },
+  { way: "A zero-knowledge proof", result: "Lender A does not know loan B, and a borrower over the cap can refuse to prove anything." },
+  { way: "Zama FHE", result: "Lender A asks the contract. Neither the borrower nor lender B has to agree or be online.", ours: true },
+];
+
 export function Covenant() {
   return (
-    <section id="cap" className="border-t border-crease">
+    <section id="cap" className="relative z-10 scroll-mt-16 border-t border-crease">
       <div className="mx-auto max-w-[90rem] px-6 py-24 md:px-12 md:py-32">
         <div className="grid gap-6 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] md:items-end">
           <h2 className="font-display min-w-0 text-[clamp(1.5rem,4.2vw,3.6rem)] leading-[0.95] font-extrabold uppercase">
@@ -108,6 +115,25 @@ export function Covenant() {
             </li>
           ))}
         </ol>
+
+        <div className="mt-16 grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-12">
+          <h3 className="font-display text-xl leading-tight font-bold uppercase md:text-2xl">
+            Why the cap
+            <br />
+            needs FHE
+          </h3>
+          <dl>
+            {WHY.map((row) => (
+              <div
+                key={row.way}
+                className={`grid gap-1 border-l-2 py-3 pl-5 md:grid-cols-[14rem_1fr] md:gap-6 ${row.ours ? "border-peach" : "border-crease"}`}
+              >
+                <dt className={`font-semibold ${row.ours ? "text-peach" : "text-paper/90"}`}>{row.way}</dt>
+                <dd className="max-w-[56ch] text-paper/75">{row.result}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       </div>
     </section>
   );

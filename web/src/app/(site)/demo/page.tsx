@@ -35,10 +35,10 @@ const DOORS: Array<{ href: string; glyph: string; tone: Tone; title: string; bod
   },
   {
     href: "/app/leak",
-    glyph: "31",
+    glyph: "510",
     tone: "coral",
     title: "Attack a loan yourself",
-    body: "Run the 31 checks from the opening scene. Published, they give away the call price. Sealed, they give you nothing.",
+    body: "Walk the price down over the same loan twice. In public, its call price is known from the first block. On Calpix you get only a ceiling until the margin call.",
     time: "Under a minute",
   },
   {

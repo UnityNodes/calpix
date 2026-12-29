@@ -6,7 +6,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Calpix: sealed collateral terms for bilateral loans",
   description:
-    "An escrow on BNB Chain for one lender and one borrower. Amounts, ratios and balances stay encrypted with Zama FHE while the chain enforces margin calls, cure windows and liquidation.",
+    "Margin loans on BNB Chain, encrypted with Zama FHE. A lender can cap what a borrower owes to all Calpix lenders together, and nobody sees the loans being added up.",
   metadataBase: new URL("https://calpix.unitynodes.com"),
   alternates: { canonical: "/" },
   icons: { icon: "/icon.svg", apple: "/apple-icon.png" },
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     siteName: "Calpix",
     title: "Calpix: margin loans the market can't read",
     description:
-      "Collateral, debt and the liquidation line stay encrypted with Zama FHE while the contract runs the margin call and the liquidation. Live on BSC testnet.",
+      "Debt and the liquidation line stay encrypted with Zama FHE. A lender can cap a borrower's total debt across Calpix without anyone seeing the loans. Live on BSC testnet.",
   },
   twitter: {
     card: "summary_large_image",

@@ -8,9 +8,9 @@ export default function Home() {
     <main>
       <SiteHeader />
       <BitHero />
-      <Buyers />
-      <Record />
       <Covenant />
+      <Record />
+      <Buyers />
       <SiteSections />
     </main>
   );

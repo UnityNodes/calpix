@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { EXPLORER } from "@/lib/config";
 import { DEMO_VIDEO, clock } from "@/lib/demo";
-import { LEAVES, RUN } from "@/lib/proof";
+import { LEAVES } from "@/lib/proof";
 import { createDither, type Frame } from "./dither";
 
 const BITS: Array<0 | 1> = [0, 0, 0, 1, 0, 1];
@@ -76,17 +76,17 @@ export function BitHero() {
             </span>
           </h1>
           <p className="mt-6 max-w-[46ch] text-[17px] leading-relaxed text-paper/75">
-            On a public chain your collateral, your debt and your liquidation line tell every trader where you become a forced
-            seller. Calpix keeps them encrypted with Zama FHE, and the contract still runs the margin call and the liquidation.
-            The chain learns the status of the loan, never an amount.
+            On a public chain your debt and your liquidation line tell every trader where you become a forced seller. Calpix
+            keeps them encrypted with Zama FHE, and the contract still runs the margin call. A lender can also cap what you owe
+            to all Calpix lenders together, and nobody sees your other loans.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
             <Link href="/app/live" className="cx-btn cx-btn-solid">
               Run a loan live, no wallet <ArrowRightIcon size={16} weight="bold" />
             </Link>
-            <Link href={`/app/a/${RUN.agreement}`} className="text-sm text-paper/70 underline underline-offset-4 hover:text-paper">
-              See a liquidated loan
-            </Link>
+            <a href="#cap" className="text-sm text-paper/70 underline underline-offset-4 hover:text-paper">
+              See the cap across lenders
+            </a>
             <Link href="/demo" className="text-sm text-paper/70 underline underline-offset-4 hover:text-paper">
               Watch the demo, {clock(DEMO_VIDEO.seconds)}
             </Link>
