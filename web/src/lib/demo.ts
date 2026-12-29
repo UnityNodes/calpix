@@ -6,6 +6,7 @@ export const DEMO_VIDEO = {
   height: 1080,
   seconds: 173.87,
   agreement: 20,
+  escrow: "0x92207D19523E8241c7B1eAcA210FfA191b6022EA",
 };
 
 export type Chapter = { at: number; title: string; body: string };

@@ -4,6 +4,7 @@ import { ArrowRightIcon } from "@phosphor-icons/react/dist/ssr";
 import { DitherGlyph, type Tone } from "@/components/bit/glyph";
 import { DemoPlayer } from "@/components/site/demo-player";
 import { SiteFooter, SiteHeader } from "@/components/site/frame";
+import { EXPLORER } from "@/lib/config";
 import { DEMO_VIDEO, clock } from "@/lib/demo";
 import { RUN } from "@/lib/proof";
 import pkg from "../../../../package.json";
@@ -64,11 +65,20 @@ export default function Demo() {
           </h1>
           <div>
             <p className="max-w-[52ch] text-paper/75">
-              The loan in the video is{" "}
-              <Link href={`/app/a/${DEMO_VIDEO.agreement}`} className="text-peach underline-offset-4 hover:underline">
-                agreement #{DEMO_VIDEO.agreement}
+              The live loan in the video is agreement #{DEMO_VIDEO.agreement} on the{" "}
+              <a
+                href={`${EXPLORER}/address/${DEMO_VIDEO.escrow}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-peach underline-offset-4 hover:underline"
+              >
+                previous escrow version
+              </a>
+              , recorded in one run on BSC testnet. Waiting is sped up, and the speed is marked on screen.{" "}
+              <Link href={`/app/a/${RUN.agreement}`} className="text-peach underline-offset-4 hover:underline">
+                Agreement #{RUN.agreement}
               </Link>{" "}
-              on BSC testnet, recorded in one run on this site. Waiting is sped up, and the speed is marked on screen.
+              takes a loan through the same steps on the current one.
             </p>
             <p className="mt-3 font-mono text-[11px] leading-relaxed text-dim">{STACK.join(" · ")}</p>
           </div>
