@@ -6,7 +6,7 @@ A lender can cap what a borrower owes to all its Calpix lenders together, and no
 
 Calpix is an escrow for margin loans between two parties on BNB Chain. The amounts and the liquidation line stay encrypted with Zama FHE, and the contract still runs the margin call and the liquidation.
 
-[Demo video, 2:53](https://calpix.unitynodes.com/demo) · [Live run, no wallet](https://calpix.unitynodes.com/app/live) · [Leak Lab](https://calpix.unitynodes.com/app/leak) · [App](https://calpix.unitynodes.com/app) · [Site](https://calpix.unitynodes.com) · [Contract on BSC testnet](https://testnet.bscscan.com/address/0x67522163A92c5b3855c5a4d18ceBA4C69a9eF6f6) · [Privacy model](./PRIVACY.md) · [Live runs](./docs/RUNS.md)
+[Demo video, 2:53](https://calpix.unitynodes.com/demo) · [Live run, no wallet](https://calpix.unitynodes.com/app/live) · [Live run of the cap](https://calpix.unitynodes.com/app/live/cap) · [Leak Lab](https://calpix.unitynodes.com/app/leak) · [App](https://calpix.unitynodes.com/app) · [Site](https://calpix.unitynodes.com) · [Contract on BSC testnet](https://testnet.bscscan.com/address/0x67522163A92c5b3855c5a4d18ceBA4C69a9eF6f6) · [Privacy model](./PRIVACY.md) · [Live runs](./docs/RUNS.md)
 
 - **A cap across lenders.** A lender can cap what the borrower owes to all Calpix lenders together. The contract adds up the loans without anyone reading them and tells the lender one bit: over the cap or not.
 - **What is encrypted.** Principal, fee, collateral, debt and the opening, call and liquidation lines. Only the lender, the borrower and an auditor the borrower accepts can decrypt them.
@@ -15,7 +15,7 @@ Calpix is an escrow for margin loans between two parties on BNB Chain. The amoun
 ## Judge's path, no wallet
 
 1. Open the [live run](https://calpix.unitynodes.com/app/live) and press the buttons. Your browser generates two wallets, a lender and a borrower, encrypts every amount itself and signs every transaction on BSC testnet; our server only sends the two addresses test BNB for gas. You open a loan with encrypted terms, post collateral and draw, run a sealed check that publishes nothing, then drop the price so that one bit turns public and starts a margin call. Then you choose: top up and repay, or stay silent and watch the liquidation. Each step links its transactions and says what each side learned, and you can decrypt the numbers as the lender, as the borrower, or as the public demo auditor. About four minutes. The faucet serves three runs per address an hour and 30 a day in total. If the demo is out of test BNB, the recorded runs below show the same flow.
-2. Open [agreement #3](https://calpix.unitynodes.com/app/a/3) and the landing section "Two lenders, one answer". Lender A capped the borrower's total borrowing at $8; when the borrower took $5 more from lender B, A's loan went into a margin call with its collateral at 240%, and returned to Active after the borrower repaid $3 to B. The timeline of #3 shows the two margin bits, the closing bit and no amounts.
+2. Open the second [live run, two lenders and one cap](https://calpix.unitynodes.com/app/live/cap). Your browser holds three keys. Lender A caps the borrower's total debt at 0.8 cUSDC, the borrower takes a second loan from lender B, and A's next check comes back short with the price and A's collateral unchanged. Paying lender B ends A's margin call. The page also reads Zama's on-chain access list: only the borrower may decrypt the total. About five minutes. The recorded run is [agreement #3](https://calpix.unitynodes.com/app/a/3), with every step on the landing under "Two lenders, one answer".
 3. Open the [Leak Lab](https://calpix.unitynodes.com/app/leak) and press "Walk the price down". The same loan runs twice. Public, its call price is known from the first block. On Calpix an outsider has only a ceiling that follows the price, until the margin call shows the line at the moment it is crossed. No wallet, five seconds. The numbers are those of the Forge tests the page names.
 4. Open [agreement #2](https://calpix.unitynodes.com/app/a/2). The page shows what anyone can see: the parties, the tokens, the status Liquidated. Every amount is a locked ciphertext.
 5. Scroll to "What the chain saw". It lists every event of that loan, 26 of them including the two that added the demo auditor, with what each one revealed, and links each to BscScan. Open any of them and look for an amount; there is none.
@@ -43,7 +43,7 @@ In Calpix the contract already holds every loan as ciphertext, so it can add the
 - A check reports the loan short while the total is over the cap, even with ample collateral. Repaying any lender cures it; more collateral does not.
 - The lender learns one bit per check and no amount. Who the other lenders are is public, like every party's address.
 
-Run on testnet as agreements #3, #4 and #5: lender A's fully covered loan went into a margin call when the borrower drew from lender B, and returned to Active after the borrower repaid B. Limits: the cap sees only Calpix loans in the same token from the same address (PRIVACY.md, threat 14).
+[Run it yourself](https://calpix.unitynodes.com/app/live/cap), no wallet needed. Recorded on testnet as agreements #3, #4 and #5: lender A's fully covered loan went into a margin call when the borrower drew from lender B, and returned to Active after the borrower repaid B. Limits: the cap sees only Calpix loans in the same token from the same address (PRIVACY.md, threat 14).
 
 ## Why this needs FHE
 
@@ -128,7 +128,7 @@ Both contracts are verified on Sourcify: [CalpixEscrow](https://repo.sourcify.de
 | [#3](https://calpix.unitynodes.com/app/a/3), [#4](https://calpix.unitynodes.com/app/a/4), [#5](https://calpix.unitynodes.com/app/a/5) | Two lenders and a cap on total borrowing | [e2e-covenant](./deployments/e2e-covenant-bsc-testnet-2026-12-27-v7.log) |
 | [#6](https://calpix.unitynodes.com/app/a/6) | The keeper takes a loan from a routine check to liquidation with nobody pressing a button | [e2e-keeper](./deployments/e2e-keeper-bsc-testnet-2026-12-27-v7.log) |
 
-The agreements from #7 on are opened by visitors through the [live run](https://calpix.unitynodes.com/app/live). The browser makes the lender and borrower keys, mints and wraps its own test tokens, and signs every step; [`ops/live.mjs`](./ops/live.mjs) is a faucet that sends each pair of fresh addresses test BNB for gas and nothing else. The demo auditor is named in the terms so an outsider can decrypt each step too.
+The agreements from #7 on are opened by visitors through the [live run](https://calpix.unitynodes.com/app/live). The browser makes the lender and borrower keys, mints and wraps its own test tokens, and signs every step; [`ops/live.mjs`](./ops/live.mjs) is a faucet that sends each pair of fresh addresses test BNB for gas and nothing else. In the one-loan run the demo auditor is named in the terms so an outsider can decrypt each step too; the cap run names none, because a public reader would show lender A the other loan.
 
 Every transaction, with ratios and links, is in [docs/RUNS.md](./docs/RUNS.md). Gas and FHE cost are in [docs/COSTS.md](./docs/COSTS.md).
 

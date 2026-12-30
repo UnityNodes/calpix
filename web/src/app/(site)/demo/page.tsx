@@ -10,7 +10,7 @@ import { RUN } from "@/lib/proof";
 import pkg from "../../../../package.json";
 
 const TITLE = "Calpix demo: one loan from sealed terms to liquidation";
-const DESCRIPTION = `A ${clock(DEMO_VIDEO.seconds)} video with chapters and captions. A real loan on BSC testnet, encrypted with Zama FHE, and three things to try without a wallet.`;
+const DESCRIPTION = `A ${clock(DEMO_VIDEO.seconds)} video with chapters and captions. A real loan on BSC testnet, encrypted with Zama FHE, and four things to try without a wallet.`;
 const POSTER = { url: DEMO_VIDEO.poster, width: 1280, height: 720, alt: "A glass safe with the price $510 inside, under the words Your loan has a kill price" };
 
 export const metadata: Metadata = {
@@ -41,6 +41,14 @@ const DOORS: Array<{ href: string; glyph: string; tone: Tone; title: string; bod
     title: "Attack a loan yourself",
     body: "Walk the price down over the same loan twice. In public, its call price is known from the first block. On Calpix you get only a ceiling until the margin call.",
     time: "Under a minute",
+  },
+  {
+    href: "/app/live/cap",
+    glyph: "2",
+    tone: "tide",
+    title: "Check a borrower's other debt",
+    body: "Be two lenders and a borrower. Lender A learns that the total is over its cap, and never sees lender B's loan.",
+    time: "About five minutes",
   },
   {
     href: "/app/live",

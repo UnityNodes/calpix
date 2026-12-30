@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRightIcon, CheckIcon, CircleNotchIcon, KeyIcon, PlayIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowUpRightIcon, KeyIcon, PlayIcon } from "@phosphor-icons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { privateKeyToAddress } from "viem/accounts";
 import { DitherGlyph } from "@/components/bit/glyph";
 import { publicBit } from "@/components/bit/status-bit";
+import { PoolNotice, RunButton, RunStep, RunTabs, useNow, usePoolNotice, type RunRow } from "@/components/app/run-parts";
 import { PublicTimeline } from "@/components/app/public-timeline";
 import { SealedBook } from "@/components/app/sealed-book";
 import { StatusStrip, statusLabel, statusTone } from "@/components/app/status-strip";
@@ -16,16 +17,13 @@ import { publicClient, readPrice } from "@/lib/chain";
 import { EXPLORER } from "@/lib/config";
 import { dollars, short } from "@/lib/format";
 import { useAgreement } from "@/lib/hooks";
-import { FLOW, walletsOf, type Action, type Item } from "@/lib/self-run";
-import { useSelfRun } from "@/lib/use-self-run";
+import { walletsOf } from "@/lib/run-kit";
+import { FLOW, useSelfRun, type Action } from "@/lib/self-run";
 
-type Row = { action: Action; title: string; button: string; about: string; takes: string };
-type Pool = { open: boolean; count: number } | { offline: true; error: string };
 
-const POOL_POLL_MS = 30_000;
 const ENDED = ["closed", "liquidated"];
 const BIT_STEPS = ["settle", "seize"];
-const TX_HASH = /^0x[0-9a-f]{64}$/i;
+type Row = RunRow<Action>;
 
 const WALLETS: Row = {
   action: "wallets",
@@ -86,58 +84,11 @@ const REPAY: Row = {
   takes: "about 15 s",
 };
 
-async function readPool(): Promise<Pool> {
-  const res = await fetch("/api/live/grant", { cache: "no-store" });
-  const body = await res.json();
-  if (!res.ok && res.status !== 503) throw new Error("pool");
-  return body;
-}
-
-function useNow() {
-  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
-  useEffect(() => {
-    const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
-    return () => clearInterval(t);
-  }, []);
-  return now;
-}
-
-function Items({ items }: { items: Item[] }) {
-  return (
-    <ul className="mt-4 grid gap-2.5 border-t border-crease pt-4 text-[13px]" aria-live="polite">
-      {items.map((i) => (
-        <li key={i.key} className="grid grid-cols-[1rem_minmax(0,1fr)_auto] items-start gap-x-2.5 gap-y-1">
-          <span className="mt-0.5">
-            {i.state === "running" && <CircleNotchIcon size={14} className="animate-spin text-peach" />}
-            {i.state === "done" && <CheckIcon size={14} weight="bold" className="text-tide" />}
-            {i.state === "failed" && <XIcon size={14} weight="bold" className="text-coral" />}
-            {i.state === "todo" && <span className="block size-2 translate-x-[3px] translate-y-[3px] border border-crease" />}
-          </span>
-          <span className={i.state === "failed" ? "text-coral" : i.state === "todo" ? "text-dim" : "text-paper/90"}>{i.label}</span>
-          {i.hash && TX_HASH.test(i.hash) ? (
-            <a href={`${EXPLORER}/tx/${i.hash}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-[11px] text-dim hover:text-peach">
-              {i.hash.slice(0, 10)}
-              <ArrowUpRightIcon size={11} />
-            </a>
-          ) : (
-            <span />
-          )}
-          {i.said && <p className="col-span-2 col-start-2 max-w-[58ch] text-xs text-paper/65">{i.said}</p>}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function Tag({ tone, children }: { tone: string; children: React.ReactNode }) {
-  return <span className={`font-mono text-[10px] tracking-[0.16em] uppercase ${tone}`}>{children}</span>;
-}
-
 export function LiveRun() {
   const qc = useQueryClient();
   const now = useNow();
   const { run, busy, act, reset } = useSelfRun();
-  const pool = useQuery({ queryKey: ["live-pool"], queryFn: readPool, refetchInterval: POOL_POLL_MS });
+  const unavailable = usePoolNotice();
   const id = run.id;
   const over = run.stage !== null && ENDED.includes(run.stage);
   const beat = `${busy ?? ""}:${run.stage ?? ""}:${run.done.length}`;
@@ -156,8 +107,8 @@ export function LiveRun() {
     if (!run.keys) return [];
     const wallets = walletsOf(run);
     return [
-      { label: "lender", wallet: wallets.lender },
-      { label: "borrower", wallet: wallets.borrower },
+      { label: "the lender", wallet: wallets.lender },
+      { label: "the borrower", wallet: wallets.borrower },
     ];
   }, [run]);
   const agreement = useAgreement(BigInt(id ?? 0));
@@ -187,18 +138,14 @@ export function LiveRun() {
   const bits = Object.values(run.steps)
     .flat()
     .filter((i) => i.state === "done" && BIT_STEPS.includes(i.key)).length;
-  const unavailable = pool.data && ("offline" in pool.data ? pool.data.error : pool.data.open ? null : "The demo is out of test BNB right now.");
 
   const button = (row: Row, solid = true) => (
-    <button type="button" className={`cx-btn ${solid ? "cx-btn-solid" : ""} h-11`} disabled={Boolean(busy) || !isNext(row.action)} onClick={() => act(row.action)}>
-      <PlayIcon size={14} weight="fill" />
-      {run.error && run.steps[row.action] ? "Try this step again" : row.button}
-      <span className="font-mono text-[11px] font-normal opacity-70">{row.takes}</span>
-    </button>
+    <RunButton row={row} solid={solid} disabled={Boolean(busy) || !isNext(row.action)} retry={Boolean(run.error && run.steps[row.action])} onRun={() => act(row.action)} />
   );
 
   return (
     <div className="grid gap-8">
+      <RunTabs here="/app/live" />
       <div className="leaf grid items-stretch overflow-hidden md:grid-cols-[1fr_minmax(0,24rem)]">
         <div className="p-6 md:p-10">
           <p className="font-mono text-[11px] tracking-[0.24em] text-dim uppercase">Live run · BSC testnet · no wallet</p>
@@ -250,39 +197,11 @@ export function LiveRun() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="grid content-start gap-3">
-          {run.stage === null && unavailable && (
-            <p className="leaf border-peach/50 p-4 text-sm text-peach">
-              {unavailable}{" "}
-              <Link href="/app" className="underline underline-offset-4">
-                Open a recorded run
-              </Link>
-            </p>
-          )}
+          {run.stage === null && <PoolNotice text={unavailable} />}
           <ol className="grid gap-3">
-            {rows.map((row, i) => {
-              const items = run.steps[row.action];
-              const running = busy === row.action;
-              const failed = Boolean(run.error) && Boolean(items?.some((x) => x.state === "failed"));
-              const finished = Boolean(items) && !running && !failed;
-              const next = isNext(row.action);
-              return (
-                <li key={row.action} className={`leaf p-5 ${next || running ? "border-peach/60" : ""} ${!items && !next ? "opacity-60" : ""}`}>
-                  <div className="flex items-baseline justify-between gap-3">
-                    <h2 className="font-display flex items-baseline gap-3 text-base font-bold tracking-[0.06em] uppercase">
-                      <Numeral n={i + 1} className={finished ? "text-tide" : next || running ? "text-peach" : "text-dim"} />
-                      {row.title}
-                    </h2>
-                    {running && <Tag tone="text-peach">Running</Tag>}
-                    {finished && <Tag tone="text-tide">Done</Tag>}
-                    {failed && <Tag tone="text-coral">Stopped</Tag>}
-                  </div>
-                  <p className="mt-2 max-w-[60ch] text-sm text-paper/70">{row.about}</p>
-                  {items && <Items items={items} />}
-                  {failed && <p className="mt-3 text-sm text-coral">{run.error} Finished parts are kept: the step picks up where it stopped.</p>}
-                  {next && !running && <div className="mt-4">{button(row)}</div>}
-                </li>
-              );
-            })}
+            {rows.map((row, i) => (
+              <RunStep key={row.action} n={i + 1} row={row} items={run.steps[row.action]} running={busy === row.action} next={isNext(row.action)} error={run.error} button={button(row)} />
+            ))}
             {fork && (
               <li className="leaf border-peach/60 p-5">
                 <h2 className="font-display flex items-baseline gap-3 text-base font-bold tracking-[0.06em] uppercase">

@@ -37,6 +37,10 @@ export function Covenant() {
                 </Link>
               </span>
             ))}
+            .{" "}
+            <Link href="/app/live/cap" className="text-peach underline-offset-4 hover:underline">
+              Run it yourself, no wallet
+            </Link>
             .
           </p>
         </div>

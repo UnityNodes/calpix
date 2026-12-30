@@ -18,6 +18,7 @@ declare global {
 }
 
 const chain = { ...bscFhe, network: RPC_URL } as const satisfies FheChain;
+export const ACL_ADDRESS = chain.aclContractAddress as `0x${string}`;
 const sdks = new Map<string, ZamaSDK>();
 
 function sdkFor(walletClient: WalletClient) {

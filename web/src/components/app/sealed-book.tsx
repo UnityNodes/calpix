@@ -93,7 +93,7 @@ export function SealedBook({ a, price, onRead, live = false, readers = [] }: { a
         {readers.map((r) => (
           <button key={r.label} type="button" className="cx-btn h-9 px-3 text-[13px]" disabled={state === "busy"} onClick={() => open(r.wallet)}>
             <LockSimpleOpenIcon size={15} weight="bold" />
-            Decrypt as the {r.label}
+            Decrypt as {r.label}
           </button>
         ))}
         {address && readers.length === 0 && (
